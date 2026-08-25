@@ -293,26 +293,30 @@ export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
             }
           });
 
-          // Force subject tags to stack vertically
-          const badgeTexts = ['jee', 'gate', 'physics', 'english', 'technical subject', 'maths', 'chemistry', 'biology', 'science'];
-          const allElements = document.querySelectorAll('span, div, p');
-          allElements.forEach(el => {
-              const txt = (el.innerText || '').trim().toLowerCase();
-              if (badgeTexts.includes(txt)) {
-                  let parent = el.parentElement;
-                  if (parent && parent.tagName !== 'BODY') {
-                      const compStyle = window.getComputedStyle(parent);
-                      if (compStyle.display === 'flex' && compStyle.flexDirection === 'row') {
-                          parent.style.setProperty('flex-direction', 'column', 'important');
-                          parent.style.setProperty('align-items', 'flex-start', 'important');
-                          parent.style.setProperty('gap', '6px', 'important');
-                          parent.style.setProperty('width', '100%', 'important');
-                      }
-                  }
-              }
-          });
+          // Force subject tags to stack vertically ONLY on Doubt History page
+          const isDoubtHistory = window.location.href.includes('/doubts/history') || !!document.querySelector('.doubt-history, [data-page="doubt-history"]');
+          if (isDoubtHistory) {
+            const badgeTexts = ['jee', 'gate', 'physics', 'english', 'technical subject', 'maths', 'chemistry', 'biology', 'science'];
+            const allElements = document.querySelectorAll('.table span, .table div, .table p, .card span, .card div, .card p');
+            allElements.forEach(el => {
+                const txt = (el.innerText || '').trim().toLowerCase();
+                if (badgeTexts.includes(txt)) {
+                    let parent = el.parentElement;
+                    if (parent && parent.tagName !== 'BODY') {
+                        const compStyle = window.getComputedStyle(parent);
+                        if (compStyle.display === 'flex' && compStyle.flexDirection === 'row') {
+                            parent.style.setProperty('flex-direction', 'column', 'important');
+                            parent.style.setProperty('align-items', 'flex-start', 'important');
+                            parent.style.setProperty('gap', '6px', 'important');
+                            parent.style.setProperty('width', '100%', 'important');
+                        }
+                    }
+                }
+            });
+          }
 
           // Un-squish Dates
+          const allElements = document.querySelectorAll('span, div, p');
           allElements.forEach(el => {
               const txt = (el.innerText || '').trim();
               if (txt.includes('202') && (txt.includes('AM') || txt.includes('PM')) && txt.length > 10 && txt.length < 30) {
@@ -427,21 +431,79 @@ export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
         } catch(e) {}
       }
 
+      function fixSelectSubjectsMatchParent() {
+        try {
+          const subjectKeywords = [
+            'current affairs', 'english language', 'legal reasoning', 'logical reasoning',
+            'quantitative techniques', 'legal aptitude', 'quantitative aptitude', 'quant',
+            'reading comprehension', 'verbal ability', 'data interpretation', 'varc', 'dilr',
+            'physics', 'chemistry', 'mathematics', 'maths', 'math', 'biology', 'botany', 'zoology',
+            'general science', 'science', 'computer science', 'history', 'geography', 'polity',
+            'economics', 'general knowledge', 'gk', 'general awareness', 'reasoning', 'aptitude'
+          ];
+
+          const allElements = document.querySelectorAll('div, label, button, a');
+          allElements.forEach(el => {
+            if (el.closest('nav, header, footer, #mainNavbar, #pageLoader, script, style, select')) return;
+
+            const t = (el.innerText || '').trim().toLowerCase();
+            if (
+              t.length > 0 && t.length < 50 &&
+              subjectKeywords.some(k => t === k || t.startsWith(k + ' ') || t.endsWith(' ' + k)) &&
+              !t.startsWith('select') && !t.startsWith('choose') && !t.startsWith('exam')
+            ) {
+              let card = el;
+              if (el.parentElement && (el.parentElement.classList.contains('card') || el.parentElement.classList.contains('subject-card') || el.parentElement.classList.contains('btn') || el.parentElement.tagName === 'LABEL')) {
+                card = el.parentElement;
+              }
+
+              card.style.setProperty('width', '100%', 'important');
+              card.style.setProperty('max-width', '100%', 'important');
+              card.style.setProperty('box-sizing', 'border-box', 'important');
+              card.style.setProperty('display', 'flex', 'important');
+              card.style.setProperty('flex-direction', 'column', 'important');
+              card.style.setProperty('align-items', 'center', 'important');
+              card.style.setProperty('justify-content', 'center', 'important');
+              card.style.setProperty('text-align', 'center', 'important');
+
+              const parent = card.parentElement;
+              if (parent && parent.tagName !== 'BODY') {
+                parent.style.setProperty('width', '100%', 'important');
+                parent.style.setProperty('align-items', 'stretch', 'important');
+              }
+            }
+          });
+        } catch(e) {}
+      }
+
       hideHeaders();
       checkAuth();
       injectResponsiveTables();
       fixBadgesHeader();
       fixExamCountdownButton();
+      fixSelectSubjectsMatchParent();
       
       try {
         const observer = new MutationObserver(function() {
           injectResponsiveTables();
           fixBadgesHeader();
           fixExamCountdownButton();
+          fixSelectSubjectsMatchParent();
         });
         if (document.body) {
           observer.observe(document.body, { childList: true, subtree: true });
         }
+      } catch(e) {}
+
+      // Re-run on user interactions (e.g. changing Exam Type dropdown)
+      try {
+        document.addEventListener('change', function() {
+          setTimeout(fixSelectSubjectsMatchParent, 50);
+          setTimeout(fixSelectSubjectsMatchParent, 200);
+        });
+        document.addEventListener('click', function() {
+          setTimeout(fixSelectSubjectsMatchParent, 100);
+        });
       } catch(e) {}
 
       setTimeout(hideHeaders, 100);
@@ -450,6 +512,12 @@ export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
       setTimeout(injectResponsiveTables, 2000);
       setTimeout(fixBadgesHeader, 2000);
       setTimeout(fixExamCountdownButton, 2000);
+      setTimeout(fixSelectSubjectsMatchParent, 50);
+      setTimeout(fixSelectSubjectsMatchParent, 150);
+      setTimeout(fixSelectSubjectsMatchParent, 300);
+      setTimeout(fixSelectSubjectsMatchParent, 600);
+      setTimeout(fixSelectSubjectsMatchParent, 1200);
+      setTimeout(fixSelectSubjectsMatchParent, 2000);
     })();
     true;
   `;
