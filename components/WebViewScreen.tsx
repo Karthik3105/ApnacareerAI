@@ -196,10 +196,24 @@ export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
           style.textContent = 
             "* { -webkit-tap-highlight-color: transparent !important; } " +
             "::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; } " +
-            "html, body { scrollbar-width: none !important; -ms-overflow-style: none !important; -webkit-touch-callout: none !important; overscroll-behavior-y: contain !important; } " +
+            "html, body { background-color: #070b14 !important; color: #f8fafc !important; scrollbar-width: none !important; -ms-overflow-style: none !important; -webkit-touch-callout: none !important; overscroll-behavior-y: contain !important; } " +
+            "main, #__next, #root, .main-content, .app-container, .container-fluid, .content-wrapper, .site-content { background-color: #070b14 !important; color: #f8fafc !important; } " +
+            "h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 { color: #f8fafc !important; font-weight: 700 !important; } " +
+            "p, label, li { color: #cbd5e1 !important; } " +
+            "small, .text-muted, .text-secondary { color: #94a3b8 !important; } " +
+            ".card, .panel, .box, [class*='card']:not(.btn), [class*='panel'] { background-color: #111827 !important; border: 1px solid rgba(255, 255, 255, 0.08) !important; border-radius: 16px !important; color: #f8fafc !important; } " +
+            ".ai-response, .solution-card, [class*='solution'], [class*='answer'], [class*='ai-card'] { border-left: 3px solid #00e5ff !important; background-color: #0f172a !important; border-radius: 14px !important; } " +
+            "pre, code, .formula-box, .math-block, [class*='formula'] { background-color: #070b14 !important; border: 1px solid #1e293b !important; border-radius: 10px !important; color: #38bdf8 !important; } " +
+            "button.btn-primary, .btn-primary, button[type='submit']:not([class*='search']) { background-color: #1d4ed8 !important; border-color: #1d4ed8 !important; color: #ffffff !important; border-radius: 24px !important; font-weight: 700 !important; } " +
+            ".btn-secondary, .btn-outline, .btn-outline-primary, .btn-outline-secondary { background-color: transparent !important; border: 1px solid #334155 !important; color: #f8fafc !important; border-radius: 24px !important; } " +
+            ".badge, .tag, .pill, [class*='badge-'], [class*='pill'] { background-color: #1e293b !important; border: 1px solid rgba(255, 255, 255, 0.1) !important; color: #f8fafc !important; border-radius: 20px !important; } " +
+            "input[type='text'], input[type='email'], input[type='password'], input[type='search'], input[type='number'], textarea, select { background-color: #0f172a !important; border: 1px solid #1e293b !important; color: #f8fafc !important; border-radius: 12px !important; } " +
+            "input::placeholder, textarea::placeholder { color: #64748b !important; } " +
+            "table, .table { background-color: #111827 !important; color: #f8fafc !important; } " +
+            "th { background-color: #0f172a !important; color: #38bdf8 !important; border-bottom: 1px solid #1e293b !important; } " +
+            "td { border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important; color: #cbd5e1 !important; } " +
             "button, .btn, [role='button'], a.btn, input[type='button'], input[type='submit'] { transition: transform 0.1s ease, opacity 0.1s ease !important; -webkit-user-select: none !important; user-select: none !important; } " +
             "button:active, .btn:active, [role='button']:active, a.btn:active { transform: scale(0.97) !important; opacity: 0.9 !important; } " +
-            ".card, .subject-card, [class*='card'] { transition: transform 0.12s ease !important; } " +
             "@keyframes mobileAppFadeIn { from { opacity: 0.88; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } } " +
             "body { animation: mobileAppFadeIn 0.2s ease-out !important; }";
           document.head.appendChild(style);
@@ -779,11 +793,11 @@ export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#070b14',
   },
   webview: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#070b14',
   },
   loading: {
     position: 'absolute',
@@ -794,7 +808,7 @@ const styles = StyleSheet.create({
   },
   errorBackground: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#070b14',
   },
   offlineOverlay: {
     ...StyleSheet.absoluteFillObject,

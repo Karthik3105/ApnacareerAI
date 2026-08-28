@@ -11,8 +11,9 @@ import {
   TouchableOpacity,
   DeviceEventEmitter,
   Linking,
-  Animated,
   Platform,
+  Modal,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -26,7 +27,7 @@ const MyTheme = {
   ...DefaultTheme,
   colors: {
     ...DefaultTheme.colors,
-    background: '#0f172a',
+    background: '#070b14',
   },
 };
 
@@ -39,7 +40,7 @@ export interface DrawerRouteItem {
 
 const MAIN_ITEMS: DrawerRouteItem[] = [
   { name: 'Dashboard', url: 'https://www.apnacareerai.in/dashboard', icon: 'home-outline', isMaterial: false },
-  { name: 'Ask Doubt', url: 'https://www.apnacareerai.in/doubts/ask', icon: 'head-lightbulb-outline', isMaterial: true },
+  { name: 'Ask Doubt', url: 'https://www.apnacareerai.in/doubts/ask', icon: 'chatbubble-outline', isMaterial: false },
 ];
 
 const CAREER_ITEMS: DrawerRouteItem[] = [
@@ -72,48 +73,28 @@ const ACCOUNT_ITEMS: DrawerRouteItem[] = [
   { name: 'My Resumes', url: 'https://www.apnacareerai.in/resume/my-resumes', icon: 'documents-outline', isMaterial: false },
 ];
 
-// Bottom navigation items for high-frequency mobile access
+// Exact 5 Tabs from user reference screenshots
 const BOTTOM_NAV_TABS = [
   { id: 'home', name: 'Dashboard', url: 'https://www.apnacareerai.in/dashboard', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
-  { id: 'quiz', name: 'AI Quizzes', url: 'https://www.apnacareerai.in/quiz/', icon: 'school', iconOutline: 'school-outline', label: 'Quizzes' },
-  { id: 'doubt', name: 'Ask Doubt', url: 'https://www.apnacareerai.in/doubts/ask', icon: 'chatbubbles', iconOutline: 'chatbubbles-outline', label: 'Ask AI', isCenter: true },
-  { id: 'streak', name: 'My Streak', url: 'https://www.apnacareerai.in/engagement/dashboard', icon: 'flame', iconOutline: 'flame-outline', label: 'Streak', isStreak: true },
-  { id: 'menu', name: 'Menu', url: '', icon: 'grid', iconOutline: 'grid-outline', label: 'Menu', isMenu: true },
+  { id: 'doubts', name: 'Ask Doubt', url: 'https://www.apnacareerai.in/doubts/ask', icon: 'chatbubble', iconOutline: 'chatbubble-outline', label: 'Doubts' },
+  { id: 'study', name: 'AI Quizzes', url: 'https://www.apnacareerai.in/quiz/', icon: 'book', iconOutline: 'book-outline', label: 'Study' },
+  { id: 'career', name: 'Resume Builder', url: 'https://www.apnacareerai.in/resume/builder', icon: 'briefcase', iconOutline: 'briefcase-outline', label: 'Career' },
+  { id: 'profile', name: 'My Account', url: 'https://www.apnacareerai.in/payments/account', icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
 ];
 
-// Native Top App Bar Component
+// Native Top App Bar matching reference screenshots: ≡ ApnaCareerAI 🔔
 function NativeHeader({
-  currentRoute,
   canGoBack,
   onOpenDrawer,
   onGoBack,
-  onRefresh,
-  isLoggedIn,
-  userName,
-  isPremium,
-  onNavigateProfile,
+  onPressBell,
 }: any) {
   const insets = useSafeAreaInsets();
-  const spinAnim = useRef(new Animated.Value(0)).current;
-
-  const handleRefreshPress = () => {
-    Animated.timing(spinAnim, {
-      toValue: 1,
-      duration: 500,
-      useNativeDriver: true,
-    }).start(() => spinAnim.setValue(0));
-    onRefresh();
-  };
-
-  const spin = spinAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
 
   return (
     <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, Platform.OS === 'android' ? 24 : 0) }]}>
       <View style={styles.headerContent}>
-        {/* Left Section: Back or Menu */}
+        {/* Left: Hamburger menu ≡ or Back */}
         <View style={styles.headerLeft}>
           {canGoBack ? (
             <View style={styles.headerButtonGroup}>
@@ -121,17 +102,17 @@ function NativeHeader({
                 onPress={onGoBack}
                 style={styles.headerIconButton}
                 activeOpacity={0.7}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
-                <Ionicons name="arrow-back" size={22} color="#f8fafc" />
+                <Ionicons name="arrow-back" size={24} color="#ffffff" />
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={onOpenDrawer}
-                style={[styles.headerIconButton, { marginLeft: 4 }]}
+                style={[styles.headerIconButton, { marginLeft: 6 }]}
                 activeOpacity={0.7}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
-                <Ionicons name="menu-outline" size={22} color="#94a3b8" />
+                <Ionicons name="menu-outline" size={24} color="#94a3b8" />
               </TouchableOpacity>
             </View>
           ) : (
@@ -139,139 +120,83 @@ function NativeHeader({
               onPress={onOpenDrawer}
               style={styles.headerIconButton}
               activeOpacity={0.7}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
-              <Ionicons name="menu-outline" size={24} color="#f8fafc" />
+              <Ionicons name="menu-outline" size={26} color="#ffffff" />
             </TouchableOpacity>
           )}
         </View>
 
-        {/* Center Section: App Brand & Current Section */}
+        {/* Center: ApnaCareerAI Brand Title */}
         <View style={styles.headerCenter}>
-          <View style={styles.headerTitleRow}>
-            <LinearGradient
-              colors={['#3b82f6', '#8b5cf6']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.logoBadge}
-            >
-              <Ionicons name="sparkles" size={12} color="#ffffff" />
-            </LinearGradient>
-            <Text style={styles.headerTitleText} numberOfLines={1}>ApnaCareerAI</Text>
-          </View>
-          <Text style={styles.headerSubtitleText} numberOfLines={1}>
-            {currentRoute?.name || 'Dashboard'}
-          </Text>
+          <Text style={styles.headerTitleText}>ApnaCareerAI</Text>
         </View>
 
-        {/* Right Section: Refresh & Profile Action */}
+        {/* Right: Notification Bell 🔔 */}
         <View style={styles.headerRight}>
           <TouchableOpacity
-            onPress={handleRefreshPress}
+            onPress={onPressBell}
             style={styles.headerIconButton}
             activeOpacity={0.7}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Animated.View style={{ transform: [{ rotate: spin }] }}>
-              <Ionicons name="refresh-outline" size={20} color="#cbd5e1" />
-            </Animated.View>
+            <Ionicons name="notifications-outline" size={23} color="#ffffff" />
           </TouchableOpacity>
-
-          {isLoggedIn ? (
-            <TouchableOpacity
-              onPress={onNavigateProfile}
-              style={styles.avatarButton}
-              activeOpacity={0.75}
-            >
-              <LinearGradient
-                colors={isPremium ? ['#f59e0b', '#d97706'] : ['#2563eb', '#1d4ed8']}
-                style={styles.avatarGradient}
-              >
-                <Text style={styles.avatarText}>
-                  {userName ? userName.charAt(0).toUpperCase() : 'U'}
-                </Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              onPress={onNavigateProfile}
-              style={styles.signInButton}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.signInButtonText}>Login</Text>
-            </TouchableOpacity>
-          )}
         </View>
       </View>
     </View>
   );
 }
 
-// Native Bottom Navigation Bar Component
-function NativeBottomBar({ currentRoute, onSelectTab, onOpenMenu }: any) {
+// Native Bottom Navigation Bar matching screenshot 1:1 with blue filled pill active tab
+function NativeBottomBar({ currentRoute, onSelectTab }: any) {
   const insets = useSafeAreaInsets();
 
+  const isTabActive = (tab: any) => {
+    const url = currentRoute.url || '';
+    const name = currentRoute.name || '';
+
+    if (tab.id === 'home') {
+      return url.includes('/dashboard') || name === 'Dashboard';
+    }
+    if (tab.id === 'doubts') {
+      return url.includes('/doubts') || name === 'Ask Doubt' || name === 'Doubt History';
+    }
+    if (tab.id === 'study') {
+      return url.includes('/quiz') || url.includes('/pyq') || url.includes('/engagement') || name === 'AI Quizzes' || name === 'PYQ Repository';
+    }
+    if (tab.id === 'career') {
+      return url.includes('/resume') || url.includes('/jobs') || url.includes('/uploads') || name === 'Resume Builder' || name === 'Job Search';
+    }
+    if (tab.id === 'profile') {
+      return url.includes('/payments') || url.includes('/account') || url.includes('/auth') || name === 'My Account' || name === 'Login';
+    }
+    return false;
+  };
+
   return (
-    <View style={[styles.bottomBarContainer, { paddingBottom: Math.max(insets.bottom, 6) }]}>
+    <View style={[styles.bottomBarContainer, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {BOTTOM_NAV_TABS.map((tab) => {
-        const isMenu = tab.isMenu;
-        const isCenter = tab.isCenter;
-        const isStreak = tab.isStreak;
-        const isActive = !isMenu && (currentRoute.name === tab.name || currentRoute.url === tab.url);
-
-        const handlePress = () => {
-          if (isMenu) {
-            onOpenMenu();
-          } else {
-            onSelectTab(tab);
-          }
-        };
-
-        if (isCenter) {
-          return (
-            <TouchableOpacity
-              key={tab.id}
-              onPress={handlePress}
-              activeOpacity={0.85}
-              style={styles.centerTabWrapper}
-            >
-              <LinearGradient
-                colors={isActive ? ['#1d4ed8', '#2563eb', '#3b82f6'] : ['#2563eb', '#3b82f6', '#60a5fa']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.centerTabPill}
-              >
-                <Ionicons name="chatbubbles" size={18} color="#ffffff" />
-                <Text style={styles.centerTabText}>{tab.label}</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          );
-        }
-
-        const iconColor = isActive
-          ? (isStreak ? '#f59e0b' : '#38bdf8')
-          : '#64748b';
-
+        const active = isTabActive(tab);
         return (
           <TouchableOpacity
             key={tab.id}
-            onPress={handlePress}
-            activeOpacity={0.7}
-            style={styles.bottomTabItem}
+            onPress={() => {
+              if (active) {
+                DeviceEventEmitter.emit('refreshWebView');
+              } else {
+                onSelectTab(tab);
+              }
+            }}
+            activeOpacity={0.8}
+            style={[styles.bottomTabItem, active && styles.bottomTabItemActive]}
           >
-            <View style={[styles.tabIconWrapper, isActive && styles.tabIconWrapperActive]}>
-              <Ionicons
-                name={(isActive ? tab.icon : tab.iconOutline) as any}
-                size={20}
-                color={iconColor}
-              />
-            </View>
-            <Text
-              style={[
-                styles.bottomTabLabel,
-                isActive && (isStreak ? styles.bottomTabLabelStreak : styles.bottomTabLabelActive),
-              ]}
-            >
+            <Ionicons
+              name={(active ? tab.icon : tab.iconOutline) as any}
+              size={20}
+              color={active ? '#ffffff' : '#94a3b8'}
+            />
+            <Text style={[styles.bottomTabLabel, active && styles.bottomTabLabelActive]}>
               {tab.label}
             </Text>
           </TouchableOpacity>
@@ -281,7 +206,88 @@ function NativeBottomBar({ currentRoute, onSelectTab, onOpenMenu }: any) {
   );
 }
 
-// Drawer Content Component
+// Notification Sheet Modal for the Bell icon
+function NotificationModal({ visible, onClose, onNavigateTab }: any) {
+  return (
+    <Modal visible={visible} transparent={true} animationType="fade" onRequestClose={onClose}>
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalCard}>
+          <View style={styles.modalHeader}>
+            <View style={styles.modalHeaderTitleRow}>
+              <Ionicons name="notifications" size={20} color="#00e5ff" style={{ marginRight: 8 }} />
+              <Text style={styles.modalTitle}>Notifications</Text>
+            </View>
+            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <Ionicons name="close" size={22} color="#94a3b8" />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView style={styles.modalBody}>
+            <TouchableOpacity
+              style={styles.notificationItem}
+              activeOpacity={0.7}
+              onPress={() => {
+                onClose();
+                onNavigateTab(BOTTOM_NAV_TABS[1]); // Doubts
+              }}
+            >
+              <View style={styles.notifIconCircle}>
+                <Ionicons name="sparkles" size={16} color="#00e5ff" />
+              </View>
+              <View style={styles.notifContent}>
+                <Text style={styles.notifTitle}>AI Physics & Math Tutor</Text>
+                <Text style={styles.notifMessage}>Step-by-step solutions with formulas ready for your doubts.</Text>
+                <Text style={styles.notifTime}>Just now</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.notificationItem}
+              activeOpacity={0.7}
+              onPress={() => {
+                onClose();
+                onNavigateTab(BOTTOM_NAV_TABS[2]); // Study
+              }}
+            >
+              <View style={[styles.notifIconCircle, { backgroundColor: 'rgba(245, 158, 11, 0.15)' }]}>
+                <Ionicons name="flame" size={16} color="#f59e0b" />
+              </View>
+              <View style={styles.notifContent}>
+                <Text style={styles.notifTitle}>Daily Streak Goal</Text>
+                <Text style={styles.notifMessage}>Keep your streak going! Take today's customized AI quiz.</Text>
+                <Text style={styles.notifTime}>Today</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.notificationItem}
+              activeOpacity={0.7}
+              onPress={() => {
+                onClose();
+                onNavigateTab(BOTTOM_NAV_TABS[3]); // Career
+              }}
+            >
+              <View style={[styles.notifIconCircle, { backgroundColor: 'rgba(59, 130, 246, 0.15)' }]}>
+                <Ionicons name="document-text" size={16} color="#3b82f6" />
+              </View>
+              <View style={styles.notifContent}>
+                <Text style={styles.notifTitle}>Resume ATS Match Score</Text>
+                <Text style={styles.notifMessage}>Your resume is optimized for executive & engineering roles.</Text>
+                <Text style={styles.notifTime}>1d ago</Text>
+              </View>
+            </TouchableOpacity>
+          </ScrollView>
+
+          <TouchableOpacity style={styles.modalCloseButton} activeOpacity={0.8} onPress={onClose}>
+            <Text style={styles.modalCloseButtonText}>Done</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+// Drawer Content Component styled in Executive Midnight Theme
 function CustomDrawerContent(props: any) {
   const { currentRoute, setCurrentRoute, isLoggedIn, userName, isPremium } = props;
   const [isCareerExpanded, setIsCareerExpanded] = useState(true);
@@ -293,11 +299,19 @@ function CustomDrawerContent(props: any) {
     <View key={item.name} style={isSubItem ? styles.subItemWrapper : undefined}>
       <DrawerItem
         label={item.name}
-        icon={({ color, size }) =>
+        icon={({ size }) =>
           item.isMaterial ? (
-            <MaterialCommunityIcons name={item.icon as any} size={size} color={color} />
+            <MaterialCommunityIcons
+              name={item.icon as any}
+              size={size}
+              color={currentRoute.name === item.name ? '#00e5ff' : '#94a3b8'}
+            />
           ) : (
-            <Ionicons name={item.icon as any} size={size} color={color} />
+            <Ionicons
+              name={item.icon as any}
+              size={size}
+              color={currentRoute.name === item.name ? '#00e5ff' : '#94a3b8'}
+            />
           )
         }
         focused={currentRoute.name === item.name}
@@ -305,9 +319,9 @@ function CustomDrawerContent(props: any) {
           setCurrentRoute({ ...item });
           props.navigation.closeDrawer();
         }}
-        inactiveTintColor="#334155"
-        activeTintColor="#2563eb"
-        activeBackgroundColor="#eff6ff"
+        inactiveTintColor="#cbd5e1"
+        activeTintColor="#00e5ff"
+        activeBackgroundColor="rgba(0, 229, 255, 0.1)"
         labelStyle={{ fontSize: 14, fontWeight: '600' }}
       />
     </View>
@@ -319,14 +333,14 @@ function CustomDrawerContent(props: any) {
         <>
           {/* User Profile Header Card */}
           <LinearGradient
-            colors={['#1e293b', '#0f172a']}
+            colors={['#131b2e', '#0b0f19']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.drawerProfileCard}
           >
             <View style={styles.profileAvatarWrapper}>
               <LinearGradient
-                colors={isPremium ? ['#f59e0b', '#b45309'] : ['#3b82f6', '#1d4ed8']}
+                colors={isPremium ? ['#f59e0b', '#b45309'] : ['#2563eb', '#1d4ed8']}
                 style={styles.profileAvatar}
               >
                 <Text style={styles.profileAvatarText}>
@@ -393,7 +407,7 @@ function CustomDrawerContent(props: any) {
               activeOpacity={0.7}
             >
               <View style={styles.sectionTitleRow}>
-                <Ionicons name="school-outline" size={18} color="#10b981" />
+                <Ionicons name="school-outline" size={18} color="#00e5ff" />
                 <Text style={styles.sectionHeaderText}>PRACTICE</Text>
                 <View style={styles.badgeGreen}>
                   <Text style={styles.badgeGreenText}>{PRACTICE_ITEMS.length}</Text>
@@ -421,7 +435,7 @@ function CustomDrawerContent(props: any) {
               activeOpacity={0.7}
             >
               <View style={styles.sectionTitleRow}>
-                <Ionicons name="flash-outline" size={18} color="#d97706" />
+                <Ionicons name="flash-outline" size={18} color="#f59e0b" />
                 <Text style={styles.sectionHeaderText}>ENGAGE</Text>
                 <View style={styles.badgeOrange}>
                   <Text style={styles.badgeOrangeText}>{ENGAGE_ITEMS.length}</Text>
@@ -449,7 +463,7 @@ function CustomDrawerContent(props: any) {
               activeOpacity={0.7}
             >
               <View style={styles.sectionTitleRow}>
-                <Ionicons name="people-circle-outline" size={18} color="#0284c7" />
+                <Ionicons name="people-circle-outline" size={18} color="#38bdf8" />
                 <Text style={styles.sectionHeaderText}>COMMUNITY</Text>
                 <View style={styles.badgeBlue}>
                   <Text style={styles.badgeBlueText}>NEW</Text>
@@ -477,7 +491,7 @@ function CustomDrawerContent(props: any) {
           {/* Logout Button */}
           <DrawerItem
             label="Logout"
-            icon={({ color, size }) => <Ionicons name="log-out-outline" size={size} color={color} />}
+            icon={({ size }) => <Ionicons name="log-out-outline" size={size} color="#ef4444" />}
             onPress={() => {
               setCurrentRoute({
                 name: 'Logout',
@@ -505,13 +519,13 @@ function CustomDrawerContent(props: any) {
         <>
           {/* Guest Header Card */}
           <LinearGradient
-            colors={['#1e293b', '#0f172a']}
+            colors={['#131b2e', '#0b0f19']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.guestProfileCard}
           >
             <View style={styles.guestLockBadge}>
-              <Ionicons name="lock-closed" size={20} color="#ffffff" />
+              <Ionicons name="lock-closed" size={20} color="#00e5ff" />
             </View>
             <View style={styles.guestTextContainer}>
               <Text style={styles.guestTitle}>ApnaCareerAI</Text>
@@ -521,10 +535,10 @@ function CustomDrawerContent(props: any) {
 
           <View style={styles.drawerSeparator} />
 
-          {/* 1. Login Option */}
+          {/* Login Option */}
           <DrawerItem
             label="Login"
-            icon={({ color, size }) => <Ionicons name="log-in-outline" size={24} color="#1e293b" />}
+            icon={({ size }) => <Ionicons name="log-in-outline" size={size} color="#f8fafc" />}
             focused={currentRoute.name === 'Login'}
             onPress={() => {
               setCurrentRoute({
@@ -535,13 +549,13 @@ function CustomDrawerContent(props: any) {
               });
               props.navigation.closeDrawer();
             }}
-            inactiveTintColor="#1e293b"
-            activeTintColor="#2563eb"
-            activeBackgroundColor="#eff6ff"
+            inactiveTintColor="#f8fafc"
+            activeTintColor="#00e5ff"
+            activeBackgroundColor="rgba(0, 229, 255, 0.1)"
             labelStyle={{ fontWeight: '700', fontSize: 16 }}
           />
 
-          {/* 2. Sign Up Button */}
+          {/* Sign Up Button */}
           <TouchableOpacity
             style={styles.signUpButtonContainer}
             activeOpacity={0.85}
@@ -565,8 +579,9 @@ function CustomDrawerContent(props: any) {
 
 // Main App Screen containing Native Header, WebView, and Native Bottom Bar
 function MainScreen(props: any) {
-  const { currentRoute, setCurrentRoute, isLoggedIn, userName, isPremium } = props;
+  const { currentRoute, setCurrentRoute } = props;
   const [canGoBack, setCanGoBack] = useState(false);
+  const [bellModalVisible, setBellModalVisible] = useState(false);
 
   useEffect(() => {
     const sub = DeviceEventEmitter.addListener('canGoBackStateChanged', (state: boolean) => {
@@ -578,26 +593,10 @@ function MainScreen(props: any) {
   return (
     <View style={styles.screenContainer}>
       <NativeHeader
-        currentRoute={currentRoute}
         canGoBack={canGoBack}
         onOpenDrawer={() => props.navigation.openDrawer()}
         onGoBack={() => DeviceEventEmitter.emit('goBackWebView')}
-        onRefresh={() => DeviceEventEmitter.emit('refreshWebView')}
-        isLoggedIn={isLoggedIn}
-        userName={userName}
-        isPremium={isPremium}
-        onNavigateProfile={() => {
-          if (isLoggedIn) {
-            setCurrentRoute(ACCOUNT_ITEMS[0]);
-          } else {
-            setCurrentRoute({
-              name: 'Login',
-              url: 'https://www.apnacareerai.in/auth/login',
-              icon: 'log-in-outline',
-              isMaterial: false,
-            });
-          }
-        }}
+        onPressBell={() => setBellModalVisible(true)}
       />
 
       <View style={styles.webviewWrapper}>
@@ -606,14 +605,13 @@ function MainScreen(props: any) {
 
       <NativeBottomBar
         currentRoute={currentRoute}
-        onSelectTab={(tab: any) => {
-          if (currentRoute.name === tab.name) {
-            DeviceEventEmitter.emit('refreshWebView');
-          } else {
-            setCurrentRoute(tab);
-          }
-        }}
-        onOpenMenu={() => props.navigation.openDrawer()}
+        onSelectTab={(tab: any) => setCurrentRoute(tab)}
+      />
+
+      <NotificationModal
+        visible={bellModalVisible}
+        onClose={() => setBellModalVisible(false)}
+        onNavigateTab={(tab: any) => setCurrentRoute(tab)}
       />
     </View>
   );
@@ -666,7 +664,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <NavigationContainer theme={MyTheme}>
-        <StatusBar style="light" backgroundColor="#0f172a" />
+        <StatusBar style="light" backgroundColor="#070b14" />
         <Drawer.Navigator
           drawerContent={(props) => (
             <CustomDrawerContent
@@ -681,7 +679,7 @@ export default function App() {
           screenOptions={{
             headerShown: false,
             drawerStyle: {
-              backgroundColor: '#ffffff',
+              backgroundColor: '#070b14',
               width: 295,
             },
           }}
@@ -709,187 +707,185 @@ registerRootComponent(App);
 const styles = StyleSheet.create({
   screenContainer: {
     flex: 1,
-    backgroundColor: '#0f172a',
+    backgroundColor: '#070b14',
   },
   webviewWrapper: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#070b14',
   },
 
-  // Native App Header
+  // Native App Header matching screenshot: ≡ ApnaCareerAI 🔔
   headerContainer: {
-    backgroundColor: '#0f172a',
+    backgroundColor: '#070b14',
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
     zIndex: 100,
-    elevation: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
   },
   headerContent: {
     height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    minWidth: 44,
+    width: 48,
   },
   headerButtonGroup: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   headerIconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
   headerCenter: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
-  },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  logoBadge: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 6,
   },
   headerTitleText: {
-    fontSize: 16,
+    fontSize: 19,
     fontWeight: '800',
-    color: '#f8fafc',
-    letterSpacing: 0.3,
-  },
-  headerSubtitleText: {
-    fontSize: 11,
-    color: '#38bdf8',
-    fontWeight: '600',
-    marginTop: 1,
+    color: '#ffffff',
+    letterSpacing: 0.2,
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    minWidth: 44,
+    width: 48,
     justifyContent: 'flex-end',
-    gap: 8,
-  },
-  avatarButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  avatarGradient: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#ffffff',
-  },
-  signInButton: {
-    backgroundColor: '#2563eb',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-  },
-  signInButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#ffffff',
   },
 
-  // Native Bottom Navigation Bar
+  // Native Bottom Navigation Bar matching screenshot: 5 tabs with blue filled pill on active tab
   bottomBarContainer: {
-    backgroundColor: '#0f172a',
+    backgroundColor: '#070b14',
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    borderTopColor: 'rgba(255, 255, 255, 0.07)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingTop: 6,
-    elevation: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
+    paddingTop: 8,
   },
   bottomTabItem: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 2,
-    paddingHorizontal: 8,
+    paddingVertical: 5,
+    paddingHorizontal: 12,
     minWidth: 54,
-  },
-  tabIconWrapper: {
-    width: 32,
-    height: 28,
     borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  tabIconWrapperActive: {
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
-  },
-  bottomTabLabel: {
-    fontSize: 10,
-    fontWeight: '500',
-    color: '#64748b',
-    marginTop: 2,
-  },
-  bottomTabLabelActive: {
-    color: '#38bdf8',
-    fontWeight: '700',
-  },
-  bottomTabLabelStreak: {
-    color: '#f59e0b',
-    fontWeight: '700',
-  },
-  centerTabWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginHorizontal: 2,
-  },
-  centerTabPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 7,
-    paddingHorizontal: 13,
-    borderRadius: 20,
-    shadowColor: '#2563eb',
+  bottomTabItemActive: {
+    backgroundColor: '#1d4ed8',
+    paddingHorizontal: 16,
+    shadowColor: '#1d4ed8',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.4,
+    shadowOpacity: 0.45,
     shadowRadius: 6,
     elevation: 6,
   },
-  centerTabText: {
-    fontSize: 12,
+  bottomTabLabel: {
+    fontSize: 10.5,
+    fontWeight: '500',
+    color: '#94a3b8',
+    marginTop: 3,
+  },
+  bottomTabLabelActive: {
+    color: '#ffffff',
+    fontWeight: '700',
+  },
+
+  // Notification Modal
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: '#0f172a',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    padding: 20,
+    maxHeight: '75%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  modalHeaderTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  modalTitle: {
+    fontSize: 17,
     fontWeight: '700',
     color: '#ffffff',
-    marginLeft: 5,
+  },
+  modalBody: {
+    marginTop: 10,
+  },
+  notificationItem: {
+    flexDirection: 'row',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  notifIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0, 229, 255, 0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  notifContent: {
+    flex: 1,
+  },
+  notifTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#f8fafc',
+  },
+  notifMessage: {
+    fontSize: 12,
+    color: '#94a3b8',
+    marginTop: 2,
+    lineHeight: 17,
+  },
+  notifTime: {
+    fontSize: 10,
+    color: '#64748b',
+    marginTop: 4,
+  },
+  modalCloseButton: {
+    backgroundColor: '#1d4ed8',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 16,
+  },
+  modalCloseButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#ffffff',
   },
 
   // Drawer Styling
   drawerScrollView: {
     paddingTop: 0,
+    backgroundColor: '#070b14',
   },
   drawerProfileCard: {
     flexDirection: 'row',
@@ -899,7 +895,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   profileAvatarWrapper: {
     width: 44,
@@ -945,7 +941,7 @@ const styles = StyleSheet.create({
     color: '#000000',
   },
   studentPill: {
-    backgroundColor: 'rgba(59, 130, 246, 0.2)',
+    backgroundColor: 'rgba(0, 229, 255, 0.15)',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 10,
@@ -953,7 +949,7 @@ const styles = StyleSheet.create({
   studentPillText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#60a5fa',
+    color: '#00e5ff',
   },
   drawerSeparator: {
     height: 8,
@@ -966,13 +962,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#111827',
     paddingVertical: 9,
     paddingHorizontal: 14,
     marginHorizontal: 8,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.06)',
   },
   sectionTitleRow: {
     flexDirection: 'row',
@@ -981,55 +977,55 @@ const styles = StyleSheet.create({
   sectionHeaderText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: '#cbd5e1',
     marginLeft: 8,
     letterSpacing: 0.5,
   },
   badgeOrange: {
-    backgroundColor: '#fef3c7',
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 10,
     marginLeft: 8,
   },
   badgeOrangeText: {
-    color: '#d97706',
+    color: '#f59e0b',
     fontSize: 10,
     fontWeight: 'bold',
   },
   badgePurple: {
-    backgroundColor: '#f3e8ff',
+    backgroundColor: 'rgba(139, 92, 246, 0.15)',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 10,
     marginLeft: 8,
   },
   badgePurpleText: {
-    color: '#8b5cf6',
+    color: '#a78bfa',
     fontSize: 10,
     fontWeight: 'bold',
   },
   badgeGreen: {
-    backgroundColor: '#d1fae5',
+    backgroundColor: 'rgba(0, 229, 255, 0.15)',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 10,
     marginLeft: 8,
   },
   badgeGreenText: {
-    color: '#059669',
+    color: '#00e5ff',
     fontSize: 10,
     fontWeight: 'bold',
   },
   badgeBlue: {
-    backgroundColor: '#e0f2fe',
+    backgroundColor: 'rgba(56, 189, 248, 0.15)',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 10,
     marginLeft: 8,
   },
   badgeBlueText: {
-    color: '#0284c7',
+    color: '#38bdf8',
     fontSize: 10,
     fontWeight: 'bold',
   },
@@ -1041,7 +1037,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
+    borderTopColor: 'rgba(255, 255, 255, 0.08)',
     marginTop: 8,
     paddingTop: 8,
     marginHorizontal: 10,
@@ -1053,7 +1049,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
   },
   drawerFooterRow: {
     flexDirection: 'row',
@@ -1067,7 +1063,7 @@ const styles = StyleSheet.create({
   },
   drawerFooterSub: {
     fontSize: 10,
-    color: '#94a3b8',
+    color: '#475569',
     marginTop: 2,
   },
   guestProfileCard: {
@@ -1077,12 +1073,14 @@ const styles = StyleSheet.create({
     marginHorizontal: 10,
     marginTop: 12,
     borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   guestLockBadge: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(0, 229, 255, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1101,7 +1099,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   signUpButtonContainer: {
-    backgroundColor: '#2563eb',
+    backgroundColor: '#1d4ed8',
     paddingVertical: 13,
     paddingHorizontal: 20,
     marginHorizontal: 12,
@@ -1109,9 +1107,9 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#2563eb',
+    shadowColor: '#1d4ed8',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.3,
     shadowRadius: 4,
     elevation: 3,
   },
