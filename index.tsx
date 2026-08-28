@@ -20,11 +20,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import HomeScreen from './screens/HomeScreen';
-import DoubtsScreen from './screens/DoubtsScreen';
-import StudyScreen from './screens/StudyScreen';
-import CareerScreen from './screens/CareerScreen';
-import ProfileScreen from './screens/ProfileScreen';
+import WebViewScreen from './components/WebViewScreen';
 
 const Drawer = createDrawerNavigator();
 
@@ -661,116 +657,41 @@ function CustomDrawerContent(props: any) {
   );
 }
 
-// Main App Screen containing Native Header, Pure Native Screens, and Native Bottom Bar
+// Main App Screen containing Native Header, Live Platform Engine, and Native Bottom Bar
 function MainScreen(props: any) {
-  const {
-    currentRoute,
-    setCurrentRoute,
-    isLoggedIn,
-    userName,
-    isPremium,
-    setIsLoggedIn,
-    setUserName,
-    setIsPremium,
-  } = props;
+  const { currentRoute, setCurrentRoute } = props;
+  const [canGoBack, setCanGoBack] = useState(false);
   const [bellModalVisible, setBellModalVisible] = useState(false);
 
-  const isHome = currentRoute.id === 'home' || currentRoute.name === 'Dashboard';
-  const canGoBack = !isHome;
-
-  const handleGoBack = () => {
-    setCurrentRoute(BOTTOM_NAV_TABS[0]);
-  };
-
-  const handleNavigateTab = (tab: any) => {
-    setCurrentRoute(tab);
-  };
-
-  const renderActiveScreen = () => {
-    const id = currentRoute.id || '';
-    const name = currentRoute.name || '';
-
-    if (id === 'doubts' || name.includes('Doubt')) {
-      return <DoubtsScreen />;
-    }
-    if (
-      id === 'study' ||
-      name.includes('Quiz') ||
-      name.includes('PYQ') ||
-      name.includes('Timer') ||
-      name.includes('Countdown') ||
-      name.includes('Notes') ||
-      name.includes('Leaderboard') ||
-      name.includes('Rooms')
-    ) {
-      return <StudyScreen />;
-    }
-    if (
-      id === 'career' ||
-      name.includes('Resume') ||
-      name.includes('Job') ||
-      name.includes('Cover') ||
-      name.includes('Interview') ||
-      name.includes('Analyze')
-    ) {
-      return <CareerScreen />;
-    }
-    if (
-      id === 'profile' ||
-      name.includes('Account') ||
-      name.includes('Plan') ||
-      name.includes('Login') ||
-      name.includes('Sign')
-    ) {
-      return (
-        <ProfileScreen
-          isLoggedIn={isLoggedIn}
-          userName={userName}
-          isPremium={isPremium}
-          onUpdateAuth={(loggedIn: boolean, newName: string, newPremium: boolean) => {
-            if (setIsLoggedIn) setIsLoggedIn(loggedIn);
-            if (setUserName) setUserName(newName);
-            if (setIsPremium) setIsPremium(newPremium);
-          }}
-        />
-      );
-    }
-
-    // Default to HomeScreen
-    return (
-      <HomeScreen
-        onNavigateTab={(tabId: string) => {
-          const tab = BOTTOM_NAV_TABS.find((t) => t.id === tabId);
-          if (tab) setCurrentRoute(tab);
-        }}
-        userName={userName}
-        isPremium={isPremium}
-      />
-    );
-  };
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('canGoBackStateChanged', (state: boolean) => {
+      setCanGoBack(state);
+    });
+    return () => sub.remove();
+  }, []);
 
   return (
     <View style={styles.screenContainer}>
       <NativeHeader
         canGoBack={canGoBack}
         onOpenDrawer={() => props.navigation.openDrawer()}
-        onGoBack={handleGoBack}
+        onGoBack={() => DeviceEventEmitter.emit('goBackWebView')}
         onPressBell={() => setBellModalVisible(true)}
       />
 
       <View style={styles.contentWrapper}>
-        {renderActiveScreen()}
+        <WebViewScreen currentRoute={currentRoute} setCurrentRoute={setCurrentRoute} />
       </View>
 
       <NativeBottomBar
         currentRoute={currentRoute}
-        onSelectTab={handleNavigateTab}
+        onSelectTab={(tab: any) => setCurrentRoute(tab)}
       />
 
       <NotificationModal
         visible={bellModalVisible}
         onClose={() => setBellModalVisible(false)}
-        onNavigateTab={handleNavigateTab}
+        onNavigateTab={(tab: any) => setCurrentRoute(tab)}
       />
     </View>
   );
@@ -778,9 +699,18 @@ function MainScreen(props: any) {
 
 export default function App() {
   const [currentRoute, setCurrentRoute] = useState<DrawerRouteItem>(BOTTOM_NAV_TABS[0]);
-  const [isLoggedIn, setIsLoggedIn] = useState(true);
-  const [userName, setUserName] = useState('Karthik');
-  const [isPremium, setIsPremium] = useState(true);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userName, setUserName] = useState('Profile');
+  const [isPremium, setIsPremium] = useState(false);
+
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('authStateChanged', (data) => {
+      setIsLoggedIn(data.loggedIn);
+      if (data.name) setUserName(data.name);
+      if (data.premium !== undefined) setIsPremium(data.premium);
+    });
+    return () => sub.remove();
+  }, []);
 
   return (
     <SafeAreaProvider>
@@ -811,12 +741,6 @@ export default function App() {
                 {...props}
                 currentRoute={currentRoute}
                 setCurrentRoute={setCurrentRoute}
-                isLoggedIn={isLoggedIn}
-                userName={userName}
-                isPremium={isPremium}
-                setIsLoggedIn={setIsLoggedIn}
-                setUserName={setUserName}
-                setIsPremium={setIsPremium}
               />
             )}
           </Drawer.Screen>
