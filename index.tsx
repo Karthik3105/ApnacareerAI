@@ -20,7 +20,11 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import WebViewScreen from './components/WebViewScreen';
+import HomeScreen from './screens/HomeScreen';
+import DoubtsScreen from './screens/DoubtsScreen';
+import StudyScreen from './screens/StudyScreen';
+import CareerScreen from './screens/CareerScreen';
+import ProfileScreen from './screens/ProfileScreen';
 
 const Drawer = createDrawerNavigator();
 
@@ -657,87 +661,126 @@ function CustomDrawerContent(props: any) {
   );
 }
 
-// Main App Screen containing Native Header, WebView, and Native Bottom Bar
+// Main App Screen containing Native Header, Pure Native Screens, and Native Bottom Bar
 function MainScreen(props: any) {
-  const { currentRoute, setCurrentRoute } = props;
-  const [canGoBack, setCanGoBack] = useState(false);
+  const {
+    currentRoute,
+    setCurrentRoute,
+    isLoggedIn,
+    userName,
+    isPremium,
+    setIsLoggedIn,
+    setUserName,
+    setIsPremium,
+  } = props;
   const [bellModalVisible, setBellModalVisible] = useState(false);
 
-  useEffect(() => {
-    const sub = DeviceEventEmitter.addListener('canGoBackStateChanged', (state: boolean) => {
-      setCanGoBack(state);
-    });
-    return () => sub.remove();
-  }, []);
+  const isHome = currentRoute.id === 'home' || currentRoute.name === 'Dashboard';
+  const canGoBack = !isHome;
+
+  const handleGoBack = () => {
+    setCurrentRoute(BOTTOM_NAV_TABS[0]);
+  };
+
+  const handleNavigateTab = (tab: any) => {
+    setCurrentRoute(tab);
+  };
+
+  const renderActiveScreen = () => {
+    const id = currentRoute.id || '';
+    const name = currentRoute.name || '';
+
+    if (id === 'doubts' || name.includes('Doubt')) {
+      return <DoubtsScreen />;
+    }
+    if (
+      id === 'study' ||
+      name.includes('Quiz') ||
+      name.includes('PYQ') ||
+      name.includes('Timer') ||
+      name.includes('Countdown') ||
+      name.includes('Notes') ||
+      name.includes('Leaderboard') ||
+      name.includes('Rooms')
+    ) {
+      return <StudyScreen />;
+    }
+    if (
+      id === 'career' ||
+      name.includes('Resume') ||
+      name.includes('Job') ||
+      name.includes('Cover') ||
+      name.includes('Interview') ||
+      name.includes('Analyze')
+    ) {
+      return <CareerScreen />;
+    }
+    if (
+      id === 'profile' ||
+      name.includes('Account') ||
+      name.includes('Plan') ||
+      name.includes('Login') ||
+      name.includes('Sign')
+    ) {
+      return (
+        <ProfileScreen
+          isLoggedIn={isLoggedIn}
+          userName={userName}
+          isPremium={isPremium}
+          onUpdateAuth={(loggedIn: boolean, newName: string, newPremium: boolean) => {
+            if (setIsLoggedIn) setIsLoggedIn(loggedIn);
+            if (setUserName) setUserName(newName);
+            if (setIsPremium) setIsPremium(newPremium);
+          }}
+        />
+      );
+    }
+
+    // Default to HomeScreen
+    return (
+      <HomeScreen
+        onNavigateTab={(tabId: string) => {
+          const tab = BOTTOM_NAV_TABS.find((t) => t.id === tabId);
+          if (tab) setCurrentRoute(tab);
+        }}
+        userName={userName}
+        isPremium={isPremium}
+      />
+    );
+  };
 
   return (
     <View style={styles.screenContainer}>
       <NativeHeader
         canGoBack={canGoBack}
         onOpenDrawer={() => props.navigation.openDrawer()}
-        onGoBack={() => DeviceEventEmitter.emit('goBackWebView')}
+        onGoBack={handleGoBack}
         onPressBell={() => setBellModalVisible(true)}
       />
 
-      <View style={styles.webviewWrapper}>
-        <WebViewScreen currentRoute={currentRoute} setCurrentRoute={setCurrentRoute} />
+      <View style={styles.contentWrapper}>
+        {renderActiveScreen()}
       </View>
 
       <NativeBottomBar
         currentRoute={currentRoute}
-        onSelectTab={(tab: any) => setCurrentRoute(tab)}
+        onSelectTab={handleNavigateTab}
       />
 
       <NotificationModal
         visible={bellModalVisible}
         onClose={() => setBellModalVisible(false)}
-        onNavigateTab={(tab: any) => setCurrentRoute(tab)}
+        onNavigateTab={handleNavigateTab}
       />
     </View>
   );
 }
 
 export default function App() {
-  const [currentRoute, setCurrentRoute] = useState<DrawerRouteItem>(MAIN_ITEMS[0]);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userName, setUserName] = useState('Profile');
-  const [isPremium, setIsPremium] = useState(false);
-
-  useEffect(() => {
-    const handleDeepLink = (url: string | null) => {
-      if (!url) return;
-      if (url.includes('reset_password') || url.includes('/auth/')) {
-        let cleanUrl = url;
-        if (cleanUrl.startsWith('com.karth.mybackup://')) {
-          cleanUrl = cleanUrl.replace('com.karth.mybackup://', 'https://apnacareerai.in/');
-        }
-        if (cleanUrl.startsWith('https://www.apnacareerai.in')) {
-          cleanUrl = cleanUrl.replace('https://www.apnacareerai.in', 'https://apnacareerai.in');
-        }
-
-        setCurrentRoute({
-          name: cleanUrl.includes('reset_password') ? 'Reset Password' : 'Login',
-          url: cleanUrl,
-          icon: cleanUrl.includes('reset_password') ? 'key-outline' : 'person-outline',
-          isMaterial: false,
-        });
-      }
-    };
-
-    Linking.getInitialURL().then(handleDeepLink);
-    const linkingSub = Linking.addEventListener('url', (event) => handleDeepLink(event.url));
-
-    const sub = DeviceEventEmitter.addListener('authStateChanged', (data) => {
-      setIsLoggedIn(data.loggedIn);
-      if (data.name) setUserName(data.name);
-      if (data.premium !== undefined) setIsPremium(data.premium);
-    });
-
-    return () => {
-      linkingSub.remove();
-      sub.remove();
-    };
-  }, []);
+  const [currentRoute, setCurrentRoute] = useState<DrawerRouteItem>(BOTTOM_NAV_TABS[0]);
+  const [isLoggedIn, setIsLoggedIn] = useState(true);
+  const [userName, setUserName] = useState('Karthik');
+  const [isPremium, setIsPremium] = useState(true);
 
   return (
     <SafeAreaProvider>
@@ -771,6 +814,9 @@ export default function App() {
                 isLoggedIn={isLoggedIn}
                 userName={userName}
                 isPremium={isPremium}
+                setIsLoggedIn={setIsLoggedIn}
+                setUserName={setUserName}
+                setIsPremium={setIsPremium}
               />
             )}
           </Drawer.Screen>
@@ -787,7 +833,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#070b14',
   },
-  webviewWrapper: {
+  contentWrapper: {
     flex: 1,
     backgroundColor: '#070b14',
   },
