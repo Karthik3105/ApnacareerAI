@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import { registerRootComponent } from 'expo';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createDrawerNavigator, DrawerContentScrollView, DrawerItem } from '@react-navigation/drawer';
 import { StatusBar } from 'expo-status-bar';
@@ -14,6 +14,7 @@ import {
   Platform,
   Modal,
   ScrollView,
+  Animated,
 } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -85,7 +86,7 @@ const BOTTOM_NAV_TABS = [
   { id: 'profile', name: 'My Account', url: `${BASE_URL}/payments/account`, icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
 ];
 
-// Native Top App Bar matching reference screenshots: ≡ ApnaCareerAI 🔔
+// Native Top App Bar with pulse and spring animations: ≡ ApnaCareerAI 🔔
 function NativeHeader({
   canGoBack,
   onOpenDrawer,
@@ -93,6 +94,36 @@ function NativeHeader({
   onPressBell,
 }: any) {
   const insets = useSafeAreaInsets();
+  const bellScale = useRef(new Animated.Value(1)).current;
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const menuScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 1.35, duration: 1200, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 1200, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, []);
+
+  const handlePressBell = () => {
+    Animated.sequence([
+      Animated.timing(bellScale, { toValue: 0.8, duration: 90, useNativeDriver: true }),
+      Animated.spring(bellScale, { toValue: 1, friction: 3, tension: 120, useNativeDriver: true }),
+    ]).start();
+    onPressBell();
+  };
+
+  const handlePressMenu = () => {
+    Animated.sequence([
+      Animated.timing(menuScale, { toValue: 0.85, duration: 90, useNativeDriver: true }),
+      Animated.spring(menuScale, { toValue: 1, friction: 3, tension: 120, useNativeDriver: true }),
+    ]).start();
+    onOpenDrawer();
+  };
 
   return (
     <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, Platform.OS === 'android' ? 24 : 0) }]}>
@@ -109,45 +140,85 @@ function NativeHeader({
               >
                 <Ionicons name="arrow-back" size={24} color="#ffffff" />
               </TouchableOpacity>
+              <Animated.View style={{ transform: [{ scale: menuScale }] }}>
+                <TouchableOpacity
+                  onPress={handlePressMenu}
+                  style={[styles.headerIconButton, { marginLeft: 6 }]}
+                  activeOpacity={0.7}
+                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                >
+                  <Ionicons name="menu-outline" size={24} color="#94a3b8" />
+                </TouchableOpacity>
+              </Animated.View>
+            </View>
+          ) : (
+            <Animated.View style={{ transform: [{ scale: menuScale }] }}>
               <TouchableOpacity
-                onPress={onOpenDrawer}
-                style={[styles.headerIconButton, { marginLeft: 6 }]}
+                onPress={handlePressMenu}
+                style={styles.headerIconButton}
                 activeOpacity={0.7}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               >
-                <Ionicons name="menu-outline" size={24} color="#94a3b8" />
+                <Ionicons name="menu-outline" size={26} color="#ffffff" />
               </TouchableOpacity>
-            </View>
-          ) : (
+            </Animated.View>
+          )}
+        </View>
+
+        {/* Center: ApnaCareerAI Brand Title with Pulsing Neon Dot */}
+        <View style={styles.headerCenter}>
+          <Text style={styles.headerTitleText}>ApnaCareerAI</Text>
+          <Animated.View style={[styles.headerPulseDot, { transform: [{ scale: pulseAnim }] }]} />
+        </View>
+
+        {/* Right: Notification Bell 🔔 with Badge Pulse */}
+        <View style={styles.headerRight}>
+          <Animated.View style={{ transform: [{ scale: bellScale }] }}>
             <TouchableOpacity
-              onPress={onOpenDrawer}
+              onPress={handlePressBell}
               style={styles.headerIconButton}
               activeOpacity={0.7}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
-              <Ionicons name="menu-outline" size={26} color="#ffffff" />
+              <Ionicons name="notifications-outline" size={23} color="#ffffff" />
+              <Animated.View style={[styles.bellNotificationBadge, { transform: [{ scale: pulseAnim }] }]} />
             </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Center: ApnaCareerAI Brand Title */}
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitleText}>ApnaCareerAI</Text>
-        </View>
-
-        {/* Right: Notification Bell 🔔 */}
-        <View style={styles.headerRight}>
-          <TouchableOpacity
-            onPress={onPressBell}
-            style={styles.headerIconButton}
-            activeOpacity={0.7}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          >
-            <Ionicons name="notifications-outline" size={23} color="#ffffff" />
-          </TouchableOpacity>
+          </Animated.View>
         </View>
       </View>
     </View>
+  );
+}
+
+// Interactive Animated Tab Item with Spring Scaling Physics
+function AnimatedTabButton({ tab, active, onPress }: any) {
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePress = () => {
+    Animated.sequence([
+      Animated.timing(scaleAnim, { toValue: 0.84, duration: 80, useNativeDriver: true }),
+      Animated.spring(scaleAnim, { toValue: 1, friction: 3.5, tension: 120, useNativeDriver: true }),
+    ]).start();
+    onPress();
+  };
+
+  return (
+    <Animated.View style={[styles.tabButtonWrapper, { transform: [{ scale: scaleAnim }] }]}>
+      <TouchableOpacity
+        onPress={handlePress}
+        activeOpacity={0.85}
+        style={[styles.bottomTabItem, active && styles.bottomTabItemActive]}
+      >
+        <Ionicons
+          name={(active ? tab.icon : tab.iconOutline) as any}
+          size={20}
+          color={active ? '#ffffff' : '#94a3b8'}
+        />
+        <Text style={[styles.bottomTabLabel, active && styles.bottomTabLabelActive]}>
+          {tab.label}
+        </Text>
+      </TouchableOpacity>
+    </Animated.View>
   );
 }
 
@@ -182,8 +253,10 @@ function NativeBottomBar({ currentRoute, onSelectTab }: any) {
       {BOTTOM_NAV_TABS.map((tab) => {
         const active = isTabActive(tab);
         return (
-          <TouchableOpacity
+          <AnimatedTabButton
             key={tab.id}
+            tab={tab}
+            active={active}
             onPress={() => {
               if (active) {
                 DeviceEventEmitter.emit('refreshWebView');
@@ -191,30 +264,34 @@ function NativeBottomBar({ currentRoute, onSelectTab }: any) {
                 onSelectTab(tab);
               }
             }}
-            activeOpacity={0.8}
-            style={[styles.bottomTabItem, active && styles.bottomTabItemActive]}
-          >
-            <Ionicons
-              name={(active ? tab.icon : tab.iconOutline) as any}
-              size={20}
-              color={active ? '#ffffff' : '#94a3b8'}
-            />
-            <Text style={[styles.bottomTabLabel, active && styles.bottomTabLabelActive]}>
-              {tab.label}
-            </Text>
-          </TouchableOpacity>
+          />
         );
       })}
     </View>
   );
 }
 
-// Notification Sheet Modal for the Bell icon
+// Notification Sheet Modal with Spring Slide-In Animation
 function NotificationModal({ visible, onClose, onNavigateTab }: any) {
+  const slideAnim = useRef(new Animated.Value(300)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (visible) {
+      Animated.parallel([
+        Animated.spring(slideAnim, { toValue: 0, friction: 6, tension: 70, useNativeDriver: true }),
+        Animated.timing(opacityAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
+      ]).start();
+    } else {
+      slideAnim.setValue(300);
+      opacityAnim.setValue(0);
+    }
+  }, [visible]);
+
   return (
-    <Modal visible={visible} transparent={true} animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent={true} animationType="none" onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
-        <View style={styles.modalCard}>
+        <Animated.View style={[styles.modalCard, { opacity: opacityAnim, transform: [{ translateY: slideAnim }] }]}>
           <View style={styles.modalHeader}>
             <View style={styles.modalHeaderTitleRow}>
               <Ionicons name="notifications" size={20} color="#00e5ff" style={{ marginRight: 8 }} />
@@ -284,7 +361,7 @@ function NotificationModal({ visible, onClose, onNavigateTab }: any) {
           <TouchableOpacity style={styles.modalCloseButton} activeOpacity={0.8} onPress={onClose}>
             <Text style={styles.modalCloseButtonText}>Done</Text>
           </TouchableOpacity>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -744,6 +821,7 @@ const styles = StyleSheet.create({
   },
   headerCenter: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -753,11 +831,34 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     letterSpacing: 0.2,
   },
+  headerPulseDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#00e5ff',
+    marginLeft: 6,
+    shadowColor: '#00e5ff',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.9,
+    shadowRadius: 6,
+    elevation: 4,
+  },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
     width: 48,
     justifyContent: 'flex-end',
+  },
+  bellNotificationBadge: {
+    position: 'absolute',
+    top: -1,
+    right: -1,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#00e5ff',
+    borderWidth: 1.5,
+    borderColor: '#070b14',
   },
 
   // Native Bottom Navigation Bar matching screenshot: 5 tabs with blue filled pill on active tab
@@ -769,6 +870,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-around',
     paddingTop: 8,
+  },
+  tabButtonWrapper: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   bottomTabItem: {
     alignItems: 'center',
