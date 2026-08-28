@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
 export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
   const webViewRef = useRef<WebView>(null);
@@ -20,6 +21,10 @@ export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
   const [actualUrl, setActualUrl] = useState(currentRoute.url);
   const [isOffline, setIsOffline] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
+  const [isPageLoading, setIsPageLoading] = useState(true);
+
+  // Top progress bar animation
+  const progressAnim = useRef(new Animated.Value(0)).current;
 
   // Store the target URL so retrying loads the intended page
   const targetUrlRef = useRef(currentRoute.url);
@@ -154,16 +159,53 @@ export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
     }
   };
 
+  // Listen for refresh and go-back events from native controls
+  useEffect(() => {
+    const refreshSub = DeviceEventEmitter.addListener('refreshWebView', () => {
+      setIsPageLoading(true);
+      progressAnim.setValue(0.2);
+      webViewRef.current?.reload();
+    });
+    const goBackSub = DeviceEventEmitter.addListener('goBackWebView', () => {
+      if (canGoBack && webViewRef.current) {
+        webViewRef.current.goBack();
+      }
+    });
+    return () => {
+      refreshSub.remove();
+      goBackSub.remove();
+    };
+  }, [canGoBack]);
+
   // When currentRoute changes, navigate
   useEffect(() => {
     if (webViewRef.current) {
+      setIsPageLoading(true);
+      progressAnim.setValue(0.2);
       webViewRef.current.injectJavaScript(`window.location.href = '${currentRoute.url}'; true;`);
     }
   }, [currentRoute.url]);
 
-  // JavaScript to hide the top navigation, footers, extract auth state
+  // JavaScript to hide the top navigation, footers, inject responsive & mobile styles, extract auth state
   const hideHeaderScript = `
     (function() {
+      function injectMobileAppStyles() {
+        if (!document.getElementById('mobile-native-app-styles')) {
+          const style = document.createElement('style');
+          style.id = 'mobile-native-app-styles';
+          style.textContent = 
+            "* { -webkit-tap-highlight-color: transparent !important; } " +
+            "::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; } " +
+            "html, body { scrollbar-width: none !important; -ms-overflow-style: none !important; -webkit-touch-callout: none !important; overscroll-behavior-y: contain !important; } " +
+            "button, .btn, [role='button'], a.btn, input[type='button'], input[type='submit'] { transition: transform 0.1s ease, opacity 0.1s ease !important; -webkit-user-select: none !important; user-select: none !important; } " +
+            "button:active, .btn:active, [role='button']:active, a.btn:active { transform: scale(0.97) !important; opacity: 0.9 !important; } " +
+            ".card, .subject-card, [class*='card'] { transition: transform 0.12s ease !important; } " +
+            "@keyframes mobileAppFadeIn { from { opacity: 0.88; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } } " +
+            "body { animation: mobileAppFadeIn 0.2s ease-out !important; }";
+          document.head.appendChild(style);
+        }
+      }
+
       function injectResponsiveTables() {
         if (!document.getElementById('mobile-table-styles')) {
           const style = document.createElement('style');
@@ -478,6 +520,7 @@ export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
 
       hideHeaders();
       checkAuth();
+      injectMobileAppStyles();
       injectResponsiveTables();
       fixBadgesHeader();
       fixExamCountdownButton();
@@ -485,6 +528,7 @@ export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
       
       try {
         const observer = new MutationObserver(function() {
+          injectMobileAppStyles();
           injectResponsiveTables();
           fixBadgesHeader();
           fixExamCountdownButton();
@@ -509,6 +553,7 @@ export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
       setTimeout(hideHeaders, 100);
       setTimeout(checkAuth, 300);
       setTimeout(checkAuth, 1200);
+      setTimeout(injectMobileAppStyles, 400);
       setTimeout(injectResponsiveTables, 2000);
       setTimeout(fixBadgesHeader, 2000);
       setTimeout(fixExamCountdownButton, 2000);
@@ -543,6 +588,30 @@ export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
 
   return (
     <View style={styles.container}>
+      {/* Top Animated Native Loading Progress Bar */}
+      {isPageLoading && (
+        <View style={styles.progressTrack}>
+          <Animated.View
+            style={[
+              styles.progressBarFill,
+              {
+                width: progressAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: ['0%', '100%'],
+                }),
+              },
+            ]}
+          >
+            <LinearGradient
+              colors={['#2563eb', '#38bdf8', '#818cf8']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={StyleSheet.absoluteFillObject}
+            />
+          </Animated.View>
+        </View>
+      )}
+
       <WebView
         ref={webViewRef}
         source={{ uri: currentRoute.url }}
@@ -555,15 +624,29 @@ export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
         cacheEnabled={false}
         cacheMode="LOAD_NO_CACHE"
         injectedJavaScript={hideHeaderScript}
+        pullToRefreshEnabled={true}
+        onLoadStart={() => {
+          setIsPageLoading(true);
+          progressAnim.setValue(0.15);
+        }}
+        onLoadProgress={({ nativeEvent }) => {
+          Animated.timing(progressAnim, {
+            toValue: Math.max(0.15, nativeEvent.progress),
+            duration: 120,
+            useNativeDriver: false,
+          }).start();
+        }}
         onError={() => {
           setIsOffline(true);
           setIsRetrying(false);
+          setIsPageLoading(false);
         }}
         onHttpError={(syntheticEvent) => {
           const { nativeEvent } = syntheticEvent;
           if (nativeEvent.statusCode >= 500 || nativeEvent.statusCode === 0) {
             setIsOffline(true);
           }
+          setIsPageLoading(false);
         }}
         onLoadEnd={(syntheticEvent) => {
           const url = syntheticEvent.nativeEvent.url || '';
@@ -575,6 +658,17 @@ export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
             setIsOffline(false);
             webViewRef.current?.injectJavaScript(hideHeaderScript);
           }
+
+          Animated.timing(progressAnim, {
+            toValue: 1,
+            duration: 150,
+            useNativeDriver: false,
+          }).start(() => {
+            setTimeout(() => {
+              setIsPageLoading(false);
+              progressAnim.setValue(0);
+            }, 250);
+          });
         }}
         onNavigationStateChange={(navState) => {
           const url = navState.url || '';
@@ -583,6 +677,7 @@ export default function WebViewScreen({ currentRoute, setCurrentRoute }: any) {
           if (!isErrorUrl && (url.startsWith('https://') || url.startsWith('http://'))) {
             setCanGoBack(navState.canGoBack);
             setActualUrl(url);
+            DeviceEventEmitter.emit('canGoBackStateChanged', navState.canGoBack);
 
             if (currentRoute.name === 'Logout' && !url.includes('/auth/logout')) {
               setCurrentRoute({
@@ -805,5 +900,18 @@ const styles = StyleSheet.create({
     color: '#2563eb',
     fontSize: 15,
     fontWeight: '600',
+  },
+  progressTrack: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    zIndex: 99999,
+    overflow: 'hidden',
+  },
+  progressBarFill: {
+    height: '100%',
   },
 });
