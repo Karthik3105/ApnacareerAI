@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import { registerRootComponent } from 'expo';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createDrawerNavigator, DrawerContentScrollView, DrawerItem } from '@react-navigation/drawer';
 import { StatusBar } from 'expo-status-bar';
@@ -38,48 +38,51 @@ export interface DrawerRouteItem {
   isMaterial?: boolean;
 }
 
+const BASE_URL = 'https://apnacareerai.in';
+
 const MAIN_ITEMS: DrawerRouteItem[] = [
-  { name: 'Dashboard', url: 'https://www.apnacareerai.in/dashboard', icon: 'home-outline', isMaterial: false },
-  { name: 'Ask Doubt', url: 'https://www.apnacareerai.in/doubts/ask', icon: 'chatbubble-outline', isMaterial: false },
+  { name: 'Dashboard', url: `${BASE_URL}/dashboard`, icon: 'home-outline', isMaterial: false },
+  { name: 'Ask Doubt', url: `${BASE_URL}/doubts/ask`, icon: 'chatbubble-outline', isMaterial: false },
 ];
 
 const CAREER_ITEMS: DrawerRouteItem[] = [
-  { name: 'Resume Builder', url: 'https://www.apnacareerai.in/resume/builder', icon: 'document-text-outline', isMaterial: false },
-  { name: 'Job Search', url: 'https://www.apnacareerai.in/jobs/search', icon: 'briefcase-outline', isMaterial: false },
-  { name: 'Document Analyze', url: 'https://www.apnacareerai.in/uploads/upload', icon: 'cloud-upload-outline', isMaterial: false },
+  { name: 'Resume Builder', url: `${BASE_URL}/resume/builder`, icon: 'document-text-outline', isMaterial: false },
+  { name: 'Job Search', url: `${BASE_URL}/jobs/search`, icon: 'briefcase-outline', isMaterial: false },
+  { name: 'Cover Letter AI', url: `${BASE_URL}/cover-letter/generate`, icon: 'mail-outline', isMaterial: false },
+  { name: 'Mock Interview', url: `${BASE_URL}/interview/prep`, icon: 'mic-outline', isMaterial: false },
+  { name: 'Document Analyze', url: `${BASE_URL}/uploads/upload`, icon: 'cloud-upload-outline', isMaterial: false },
 ];
 
 const PRACTICE_ITEMS: DrawerRouteItem[] = [
-  { name: 'AI Quizzes', url: 'https://www.apnacareerai.in/quiz/', icon: 'school-outline', isMaterial: false },
-  { name: 'PYQ Repository', url: 'https://www.apnacareerai.in/pyq/', icon: 'library-outline', isMaterial: false },
+  { name: 'AI Quizzes', url: `${BASE_URL}/quiz/`, icon: 'school-outline', isMaterial: false },
+  { name: 'PYQ Repository', url: `${BASE_URL}/pyq/`, icon: 'library-outline', isMaterial: false },
 ];
 
 const ENGAGE_ITEMS: DrawerRouteItem[] = [
-  { name: 'Focus Timer', url: 'https://www.apnacareerai.in/engagement/timer', icon: 'timer-outline', isMaterial: false },
-  { name: 'Exam Countdown', url: 'https://www.apnacareerai.in/engagement/exams', icon: 'calendar-outline', isMaterial: false },
-  { name: 'My Notes', url: 'https://www.apnacareerai.in/engagement/notes', icon: 'journal-outline', isMaterial: false },
-  { name: 'My Streak', url: 'https://www.apnacareerai.in/engagement/dashboard', icon: 'flame-outline', isMaterial: false },
-  { name: 'Analytics', url: 'https://www.apnacareerai.in/engagement/analytics', icon: 'analytics-outline', isMaterial: false },
+  { name: 'Focus Timer', url: `${BASE_URL}/engagement/timer`, icon: 'timer-outline', isMaterial: false },
+  { name: 'Exam Countdown', url: `${BASE_URL}/engagement/exams`, icon: 'calendar-outline', isMaterial: false },
+  { name: 'My Notes', url: `${BASE_URL}/engagement/notes`, icon: 'journal-outline', isMaterial: false },
+  { name: 'National Leaderboard', url: `${BASE_URL}/engagement/leaderboard`, icon: 'trophy-outline', isMaterial: false },
 ];
 
 const COMMUNITY_ITEMS: DrawerRouteItem[] = [
-  { name: 'Peer Study Rooms', url: 'https://www.apnacareerai.in/rooms/lobby', icon: 'people-outline', isMaterial: false },
-  { name: 'Leaderboard', url: 'https://www.apnacareerai.in/engagement/leaderboard', icon: 'trophy-outline', isMaterial: false },
+  { name: 'Peer Study Rooms', url: `${BASE_URL}/rooms/lobby`, icon: 'people-outline', isMaterial: false },
 ];
 
 const ACCOUNT_ITEMS: DrawerRouteItem[] = [
-  { name: 'My Account', url: 'https://www.apnacareerai.in/payments/account', icon: 'person-outline', isMaterial: false },
-  { name: 'Doubt History', url: 'https://www.apnacareerai.in/doubts/history', icon: 'time-outline', isMaterial: false },
-  { name: 'My Resumes', url: 'https://www.apnacareerai.in/resume/my-resumes', icon: 'documents-outline', isMaterial: false },
+  { name: 'My Account', url: `${BASE_URL}/payments/account`, icon: 'person-outline', isMaterial: false },
+  { name: 'Pricing & Plans', url: `${BASE_URL}/payments/plans`, icon: 'card-outline', isMaterial: false },
+  { name: 'Doubt History', url: `${BASE_URL}/doubts/history`, icon: 'time-outline', isMaterial: false },
+  { name: 'My Resumes', url: `${BASE_URL}/resume/my-resumes`, icon: 'documents-outline', isMaterial: false },
 ];
 
 // Exact 5 Tabs from user reference screenshots
 const BOTTOM_NAV_TABS = [
-  { id: 'home', name: 'Dashboard', url: 'https://www.apnacareerai.in/dashboard', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
-  { id: 'doubts', name: 'Ask Doubt', url: 'https://www.apnacareerai.in/doubts/ask', icon: 'chatbubble', iconOutline: 'chatbubble-outline', label: 'Doubts' },
-  { id: 'study', name: 'AI Quizzes', url: 'https://www.apnacareerai.in/quiz/', icon: 'book', iconOutline: 'book-outline', label: 'Study' },
-  { id: 'career', name: 'Resume Builder', url: 'https://www.apnacareerai.in/resume/builder', icon: 'briefcase', iconOutline: 'briefcase-outline', label: 'Career' },
-  { id: 'profile', name: 'My Account', url: 'https://www.apnacareerai.in/payments/account', icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
+  { id: 'home', name: 'Dashboard', url: `${BASE_URL}/dashboard`, icon: 'home', iconOutline: 'home-outline', label: 'Home' },
+  { id: 'doubts', name: 'Ask Doubt', url: `${BASE_URL}/doubts/ask`, icon: 'chatbubble', iconOutline: 'chatbubble-outline', label: 'Doubts' },
+  { id: 'study', name: 'AI Quizzes', url: `${BASE_URL}/quiz/`, icon: 'book', iconOutline: 'book-outline', label: 'Study' },
+  { id: 'career', name: 'Resume Builder', url: `${BASE_URL}/resume/builder`, icon: 'briefcase', iconOutline: 'briefcase-outline', label: 'Career' },
+  { id: 'profile', name: 'My Account', url: `${BASE_URL}/payments/account`, icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
 ];
 
 // Native Top App Bar matching reference screenshots: ≡ ApnaCareerAI 🔔
@@ -157,16 +160,16 @@ function NativeBottomBar({ currentRoute, onSelectTab }: any) {
     const name = currentRoute.name || '';
 
     if (tab.id === 'home') {
-      return url.includes('/dashboard') || name === 'Dashboard';
+      return url.endsWith('apnacareerai.in/') || url.includes('/dashboard') || name === 'Dashboard';
     }
     if (tab.id === 'doubts') {
       return url.includes('/doubts') || name === 'Ask Doubt' || name === 'Doubt History';
     }
     if (tab.id === 'study') {
-      return url.includes('/quiz') || url.includes('/pyq') || url.includes('/engagement') || name === 'AI Quizzes' || name === 'PYQ Repository';
+      return url.includes('/quiz') || url.includes('/pyq') || url.includes('/engagement') || url.includes('/rooms') || name === 'AI Quizzes' || name === 'PYQ Repository';
     }
     if (tab.id === 'career') {
-      return url.includes('/resume') || url.includes('/jobs') || url.includes('/uploads') || name === 'Resume Builder' || name === 'Job Search';
+      return url.includes('/resume') || url.includes('/jobs') || url.includes('/uploads') || url.includes('/cover-letter') || url.includes('/interview') || name === 'Resume Builder' || name === 'Job Search';
     }
     if (tab.id === 'profile') {
       return url.includes('/payments') || url.includes('/account') || url.includes('/auth') || name === 'My Account' || name === 'Login';
@@ -495,7 +498,7 @@ function CustomDrawerContent(props: any) {
             onPress={() => {
               setCurrentRoute({
                 name: 'Logout',
-                url: 'https://www.apnacareerai.in/auth/logout?t=' + Date.now(),
+                url: `${BASE_URL}/auth/logout?t=${Date.now()}`,
                 icon: 'log-out-outline',
                 isMaterial: false,
               });
@@ -543,7 +546,7 @@ function CustomDrawerContent(props: any) {
             onPress={() => {
               setCurrentRoute({
                 name: 'Login',
-                url: 'https://www.apnacareerai.in/auth/login',
+                url: `${BASE_URL}/auth/login`,
                 icon: 'log-in-outline',
                 isMaterial: false,
               });
@@ -562,7 +565,7 @@ function CustomDrawerContent(props: any) {
             onPress={() => {
               setCurrentRoute({
                 name: 'Sign Up',
-                url: 'https://www.apnacareerai.in/auth/register',
+                url: `${BASE_URL}/auth/register`,
                 icon: 'person-add-outline',
                 isMaterial: false,
               });
@@ -629,12 +632,10 @@ export default function App() {
       if (url.includes('reset_password') || url.includes('/auth/')) {
         let cleanUrl = url;
         if (cleanUrl.startsWith('com.karth.mybackup://')) {
-          cleanUrl = cleanUrl.replace('com.karth.mybackup://', 'https://www.apnacareerai.in/');
+          cleanUrl = cleanUrl.replace('com.karth.mybackup://', 'https://apnacareerai.in/');
         }
-        if (cleanUrl.startsWith('https://apnacareerai.in')) {
-          cleanUrl = cleanUrl.replace('https://apnacareerai.in', 'https://www.apnacareerai.in');
-        } else if (cleanUrl.startsWith('http://apnacareerai.in')) {
-          cleanUrl = cleanUrl.replace('http://apnacareerai.in', 'https://www.apnacareerai.in');
+        if (cleanUrl.startsWith('https://www.apnacareerai.in')) {
+          cleanUrl = cleanUrl.replace('https://www.apnacareerai.in', 'https://apnacareerai.in');
         }
 
         setCurrentRoute({
