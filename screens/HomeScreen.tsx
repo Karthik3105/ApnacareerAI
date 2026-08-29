@@ -110,7 +110,7 @@ export default function HomeScreen({
         <TouchableOpacity
           style={styles.actionCard}
           activeOpacity={0.8}
-          onPress={() => onNavigateTab('study')}
+          onPress={() => onNavigateTab('timer')}
         >
           <LinearGradient colors={['rgba(168, 85, 247, 0.15)', 'rgba(168, 85, 247, 0.05)']} style={styles.actionIconBox}>
             <Ionicons name="timer-outline" size={24} color="#c084fc" />
