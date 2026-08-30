@@ -7,1915 +7,1033 @@ import {
   TouchableOpacity,
   TextInput,
   Alert,
+  ActivityIndicator,
   Modal,
-  Animated,
+  SafeAreaView,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { quizService, QuizQuestion, QuizTakeData, QuizResultData } from '../services/quizService';
 
 const EXAM_TYPES = [
-  'JEE Main',
-  'JEE Advanced',
-  'NEET UG',
-  'GATE CS',
-  'UPSC CSE',
-  'CBSE Class 12',
+  'JEE',
+  'NEET',
+  'GATE',
+  'UPSC',
   'SSC CGL',
+  'Banking',
+  'CA Foundation',
 ];
 
-const SUBJECTS_MAP: { [exam: string]: string[] } = {
-  'JEE Main': ['Physics', 'Chemistry', 'Mathematics'],
-  'JEE Advanced': ['Physics', 'Chemistry', 'Mathematics'],
-  'NEET UG': ['Physics', 'Chemistry', 'Biology (Botany)', 'Biology (Zoology)'],
-  'GATE CS': ['Data Structures', 'Algorithms', 'Operating Systems', 'DBMS', 'Computer Networks'],
-  'UPSC CSE': ['Indian Polity', 'Modern History', 'Geography', 'Economics', 'Environment'],
-  'CBSE Class 12': ['Physics', 'Chemistry', 'Mathematics', 'Computer Science'],
-  'SSC CGL': ['Quantitative Aptitude', 'Reasoning', 'General Awareness', 'English'],
-};
-
-const QUESTION_BANK: any = {};
-const getUniqueQuizQuestions = (...args: any[]) => [] as any[];
-const getGrandMock50Questions = (...args: any[]) => [] as any[];
-
 export default function StudyScreen() {
-  const [activeSubTab, setActiveSubTab] = useState<'quizzes' | 'pyq' | 'timer' | 'leaderboard'>('quizzes');
+  const [activeTab, setActiveTab] = useState<'quiz' | 'timer' | 'pyq'>('quiz');
 
-  // Quiz Engine State
-  const [isTakingQuiz, setIsTakingQuiz] = useState(false);
-  const [isQuizCompleted, setIsQuizCompleted] = useState(false);
-  const [showCreateModal, setShowCreateModal] = useState(false);
-
-  // Quiz Creation Form State (matches website /quiz/create)
-  const [selectedExam, setSelectedExam] = useState('JEE Main');
+  // Quiz Creator Form State
+  const [selectedExam, setSelectedExam] = useState('JEE');
+  const [availableSubjects, setAvailableSubjects] = useState<string[]>(['Physics', 'Chemistry', 'Mathematics']);
   const [selectedSubject, setSelectedSubject] = useState('Physics');
-  const [selectedDifficulty, setSelectedDifficulty] = useState<'Basic' | 'Moderate' | 'Advanced'>('Moderate');
-  const [questionCount, setQuestionCount] = useState(10);
+  const [availableChapters, setAvailableChapters] = useState<string[]>([]);
+  const [selectedChapter, setSelectedChapter] = useState('');
+  const [difficulty, setDifficulty] = useState<'basic' | 'moderate' | 'advanced'>('moderate');
+  const [totalQuestions, setTotalQuestions] = useState(10);
   const [timeMinutes, setTimeMinutes] = useState(15);
+  const [loadingMetadata, setLoadingMetadata] = useState(false);
 
-  // Active Quiz State
-  const [activeQuestions, setActiveQuestions] = useState<any[]>([]);
+  // AI Generation State
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generationStatus, setGenerationStatus] = useState('Consulting AI brain...');
+
+  // Quiz Taking State
+  const [isTakingQuiz, setIsTakingQuiz] = useState(false);
+  const [activeQuiz, setActiveQuiz] = useState<QuizTakeData | null>(null);
   const [currentQIndex, setCurrentQIndex] = useState(0);
-  const [userAnswers, setUserAnswers] = useState<{ [index: number]: number }>({});
-  const [markedForReview, setMarkedForReview] = useState<{ [index: number]: boolean }>({});
-  const [secondsRemaining, setSecondsRemaining] = useState(600);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, string>>({});
+  const [secondsLeft, setSecondsLeft] = useState(900);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Timer State
-  const [pomodoroSeconds, setPomodoroSeconds] = useState(25 * 60);
-  const [isPomodoroRunning, setIsPomodoroRunning] = useState(false);
-  const [pomodoroMode, setPomodoroMode] = useState<'work' | 'break'>('work');
-  const [pomodoroStreak, setPomodoroStreak] = useState(4);
+  // Result State
+  const [quizResult, setQuizResult] = useState<QuizResultData | null>(null);
 
-  // Focus Timer Interval
+  // Pomodoro Timer State
+  const [timerSeconds, setTimerSeconds] = useState(25 * 60);
+  const [isTimerRunning, setIsTimerRunning] = useState(false);
+  const [timerMode, setTimerMode] = useState<'work' | 'break'>('work');
+  const [streakCount, setStreakCount] = useState(3);
+
+  // Load subjects when exam changes
   useEffect(() => {
-    let interval: any = null;
-    if (isPomodoroRunning && pomodoroSeconds > 0) {
-      interval = setInterval(() => setPomodoroSeconds((s) => s - 1), 1000);
-    } else if (pomodoroSeconds === 0) {
-      setIsPomodoroRunning(false);
-      Alert.alert('Session Complete! 🔔', pomodoroMode === 'work' ? 'Great focus! Take a 5-minute break.' : 'Break over! Ready for next session?');
-      if (pomodoroMode === 'work') {
-        setPomodoroMode('break');
-        setPomodoroSeconds(5 * 60);
-        setPomodoroStreak((s) => s + 1);
-      } else {
-        setPomodoroMode('work');
-        setPomodoroSeconds(25 * 60);
-      }
-    }
-    return () => clearInterval(interval);
-  }, [isPomodoroRunning, pomodoroSeconds, pomodoroMode]);
-
-  // Quiz Countdown Interval
-  useEffect(() => {
-    let interval: any = null;
-    if (isTakingQuiz && secondsRemaining > 0 && !isQuizCompleted) {
-      interval = setInterval(() => setSecondsRemaining((s) => s - 1), 1000);
-    } else if (isTakingQuiz && secondsRemaining === 0 && !isQuizCompleted) {
-      Alert.alert('Time Up! ⏰', 'The allocated quiz duration has ended. Submitting your answers.');
-      finishQuiz();
-    }
-    return () => clearInterval(interval);
-  }, [isTakingQuiz, secondsRemaining, isQuizCompleted]);
-
-  // Start a Quiz
-  const startQuiz = (questions: any[], durationMins: number) => {
-    setActiveQuestions(questions);
-    setCurrentQIndex(0);
-    setUserAnswers({});
-    setMarkedForReview({});
-    setSecondsRemaining(durationMins * 60);
-    setIsTakingQuiz(true);
-    setIsQuizCompleted(false);
-    setShowCreateModal(false);
-  };
-
-  // Start full 50-question mock test (100% Unique Questions Guarantee)
-  const startMock50Quiz = () => {
-    const unique50 = getGrandMock50Questions(selectedExam);
-    startQuiz(unique50, 60);
-  };
-
-  // Launch Generated Quiz (100% Unique Questions Guarantee up to 50 max)
-  const handleGenerateQuiz = () => {
-    const uniqueQuestions = getUniqueQuizQuestions({
-      exam: selectedExam,
-      subject: selectedSubject,
-      difficulty: selectedDifficulty,
-      count: questionCount,
-    });
-
-    startQuiz(uniqueQuestions, timeMinutes);
-  };
-
-  // Select Option
-  const handleSelectOption = (optIndex: number) => {
-    if (isQuizCompleted) return;
-    setUserAnswers((prev) => ({ ...prev, [currentQIndex]: optIndex }));
-  };
-
-  // Toggle Review
-  const toggleMarkForReview = () => {
-    setMarkedForReview((prev) => ({
-      ...prev,
-      [currentQIndex]: !prev[currentQIndex],
-    }));
-  };
-
-  // Submit Quiz
-  const finishQuiz = () => {
-    setIsQuizCompleted(true);
-  };
-
-  // Calculate Results
-  const calculateScore = () => {
-    let correct = 0;
-    let attempted = 0;
-    activeQuestions.forEach((q, idx) => {
-      if (userAnswers[idx] !== undefined) {
-        attempted++;
-        if (userAnswers[idx] === q.correctIndex) {
-          correct++;
+    let isMounted = true;
+    setLoadingMetadata(true);
+    quizService
+      .fetchSubjects(selectedExam)
+      .then((subjects) => {
+        if (isMounted) {
+          setAvailableSubjects(subjects);
+          if (subjects.length > 0) {
+            setSelectedSubject(subjects[0]);
+          }
         }
-      }
-    });
-    return {
-      correct,
-      attempted,
-      total: activeQuestions.length,
-      percentage: activeQuestions.length > 0 ? Math.round((correct / activeQuestions.length) * 100) : 0,
+      })
+      .finally(() => {
+        if (isMounted) setLoadingMetadata(false);
+      });
+    return () => {
+      isMounted = false;
     };
+  }, [selectedExam]);
+
+  // Load chapters when subject changes
+  useEffect(() => {
+    let isMounted = true;
+    if (selectedSubject) {
+      quizService.fetchChapters(selectedSubject, selectedExam).then((chapters) => {
+        if (isMounted) {
+          setAvailableChapters(chapters);
+          if (chapters.length > 0) setSelectedChapter(chapters[0]);
+        }
+      });
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedSubject, selectedExam]);
+
+  // Countdown timer for taking quiz
+  useEffect(() => {
+    let timer: any = null;
+    if (isTakingQuiz && secondsLeft > 0) {
+      timer = setInterval(() => setSecondsLeft((s) => s - 1), 1000);
+    } else if (isTakingQuiz && secondsLeft === 0) {
+      Alert.alert('Time Up! ⏰', 'The allocated time has ended. Submitting your quiz now.');
+      handleSubmitQuiz();
+    }
+    return () => clearInterval(timer);
+  }, [isTakingQuiz, secondsLeft]);
+
+  // Pomodoro focus timer
+  useEffect(() => {
+    let interval: any = null;
+    if (isTimerRunning && timerSeconds > 0) {
+      interval = setInterval(() => setTimerSeconds((s) => s - 1), 1000);
+    } else if (isTimerRunning && timerSeconds === 0) {
+      setIsTimerRunning(false);
+      Alert.alert(
+        'Session Completed! 🔔',
+        timerMode === 'work' ? 'Great focus! Take a 5 minute break.' : 'Break over! Ready for another study sprint?'
+      );
+      if (timerMode === 'work') {
+        setTimerMode('break');
+        setTimerSeconds(5 * 60);
+        setStreakCount((s) => s + 1);
+      } else {
+        setTimerMode('work');
+        setTimerSeconds(25 * 60);
+      }
+    }
+    return () => clearInterval(interval);
+  }, [isTimerRunning, timerSeconds, timerMode]);
+
+  // Action: Create and Start Quiz
+  const handleStartQuiz = async () => {
+    try {
+      setIsGenerating(true);
+      setGenerationStatus('Connecting to ApnaCareerAI Models...');
+
+      // Rotating messages while polling
+      const funMessages = [
+        'Analyzing exam syllabus...',
+        'Crafting unique questions with AI...',
+        'Generating multiple-choice options...',
+        'Validating answer keys and hints...',
+        'Almost ready, setting up your test paper...',
+      ];
+      let msgIdx = 0;
+      const msgInterval = setInterval(() => {
+        msgIdx = (msgIdx + 1) % funMessages.length;
+        setGenerationStatus(funMessages[msgIdx]);
+      }, 2500);
+
+      const { quizId } = await quizService.createQuiz({
+        title: `${selectedExam} ${selectedSubject} Practice Quiz`,
+        examType: selectedExam,
+        subjects: [selectedSubject],
+        chapters: selectedChapter ? [selectedChapter] : [],
+        difficulty,
+        totalQuestions,
+        timeMinutes,
+      });
+
+      // Poll status
+      await quizService.pollQuizStatus(quizId);
+      clearInterval(msgInterval);
+
+      // Load questions
+      const data = await quizService.fetchQuizQuestions(quizId);
+      if (!data.questions || data.questions.length === 0) {
+        throw new Error('AI generated 0 questions. Please try another subject.');
+      }
+
+      setActiveQuiz(data);
+      setCurrentQIndex(0);
+      setSelectedAnswers({});
+      setSecondsLeft(timeMinutes * 60);
+      setIsTakingQuiz(true);
+      setQuizResult(null);
+    } catch (e: any) {
+      Alert.alert('Quiz Generation Error', e.message || 'Unable to generate quiz at this moment. Please retry.');
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
-  const formatTimer = (secs: number) => {
-    const m = Math.floor(secs / 60);
+  // Action: Submit Quiz
+  const handleSubmitQuiz = async () => {
+    if (!activeQuiz) return;
+    try {
+      setIsSubmitting(true);
+      const timeTaken = activeQuiz.timeLimitSeconds - secondsLeft;
+      await quizService.submitQuiz(activeQuiz.quizId, selectedAnswers, timeTaken);
+      const result = await quizService.fetchQuizResult(activeQuiz.quizId);
+      setQuizResult(result);
+      setIsTakingQuiz(false);
+    } catch (e: any) {
+      Alert.alert('Submission Error', e.message || 'Failed to submit quiz.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Helper formatting for timer
+  const formatTime = (secs: number) => {
+    const mins = Math.floor(secs / 60);
     const s = secs % 60;
-    return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+    return `${mins}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  const currentQ = activeQuestions[currentQIndex];
-  const scoreResults = calculateScore();
+  // Clean mathematical prompt text for display
+  const cleanPrompt = (text: string) => {
+    return text.replace(/\$([^\$]+)\$/g, '$1').replace(/\\([a-zA-Z]+)/g, '$1');
+  };
 
   return (
-    <View style={styles.container}>
-      {/* Top Segmented Sub-Navbar */}
-      <View style={styles.subNavBar}>
+    <SafeAreaView style={styles.container}>
+      {/* Top Segmented Navigation */}
+      <View style={styles.topSegment}>
         <TouchableOpacity
-          style={[styles.subNavItem, activeSubTab === 'quizzes' && styles.subNavItemActive]}
-          onPress={() => setActiveSubTab('quizzes')}
+          style={[styles.segmentBtn, activeTab === 'quiz' && styles.segmentBtnActive]}
+          onPress={() => setActiveTab('quiz')}
         >
-          <Ionicons
-            name="school-outline"
-            size={16}
-            color={activeSubTab === 'quizzes' ? '#00e5ff' : '#94a3b8'}
-          />
-          <Text style={[styles.subNavText, activeSubTab === 'quizzes' && styles.subNavTextActive]}>
-            AI Quizzes
-          </Text>
+          <Ionicons name="sparkles" size={16} color={activeTab === 'quiz' ? '#2563eb' : '#64748b'} />
+          <Text style={[styles.segmentText, activeTab === 'quiz' && styles.segmentTextActive]}>AI Quizzes</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.subNavItem, activeSubTab === 'pyq' && styles.subNavItemActive]}
-          onPress={() => setActiveSubTab('pyq')}
+          style={[styles.segmentBtn, activeTab === 'timer' && styles.segmentBtnActive]}
+          onPress={() => setActiveTab('timer')}
         >
-          <Ionicons
-            name="library-outline"
-            size={16}
-            color={activeSubTab === 'pyq' ? '#00e5ff' : '#94a3b8'}
-          />
-          <Text style={[styles.subNavText, activeSubTab === 'pyq' && styles.subNavTextActive]}>
-            PYQ Vault
-          </Text>
+          <Ionicons name="timer" size={16} color={activeTab === 'timer' ? '#2563eb' : '#64748b'} />
+          <Text style={[styles.segmentText, activeTab === 'timer' && styles.segmentTextActive]}>Focus Timer</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.subNavItem, activeSubTab === 'timer' && styles.subNavItemActive]}
-          onPress={() => setActiveSubTab('timer')}
+          style={[styles.segmentBtn, activeTab === 'pyq' && styles.segmentBtnActive]}
+          onPress={() => setActiveTab('pyq')}
         >
-          <Ionicons
-            name="timer-outline"
-            size={16}
-            color={activeSubTab === 'timer' ? '#00e5ff' : '#94a3b8'}
-          />
-          <Text style={[styles.subNavText, activeSubTab === 'timer' && styles.subNavTextActive]}>
-            Focus Timer
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.subNavItem, activeSubTab === 'leaderboard' && styles.subNavItemActive]}
-          onPress={() => setActiveSubTab('leaderboard')}
-        >
-          <Ionicons
-            name="trophy-outline"
-            size={16}
-            color={activeSubTab === 'leaderboard' ? '#00e5ff' : '#94a3b8'}
-          />
-          <Text style={[styles.subNavText, activeSubTab === 'leaderboard' && styles.subNavTextActive]}>
-            Ranks
-          </Text>
+          <Ionicons name="library" size={16} color={activeTab === 'pyq' ? '#2563eb' : '#64748b'} />
+          <Text style={[styles.segmentText, activeTab === 'pyq' && styles.segmentTextActive]}>PYQs</Text>
         </TouchableOpacity>
       </View>
 
-      {/* SUBTAB 1: AI QUIZZES */}
-      {activeSubTab === 'quizzes' && (
-        <View style={{ flex: 1 }}>
-          {/* If NOT taking quiz: Show Dashboard & Create Quiz trigger */}
-          {!isTakingQuiz ? (
-            <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent}>
-              {/* Hero Banner with Create Quiz Button */}
-              <LinearGradient colors={['#1d4ed8', '#0ea5e9']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.quizHeroBanner}>
-                <View style={styles.heroRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.heroTitle}>AI Exam Practice Hub</Text>
-                    <Text style={styles.heroSub}>
-                      Generate personalized quizzes for JEE, NEET, GATE & UPSC with instant AI evaluation.
-                    </Text>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* TAB 1: AI QUIZ GENERATOR & ENGINE */}
+        {activeTab === 'quiz' && (
+          <>
+            {/* Quiz Result View */}
+            {quizResult && !isTakingQuiz && (
+              <View style={styles.resultCard}>
+                <View style={styles.resultHeader}>
+                  <Ionicons name="trophy" size={48} color="#f59e0b" />
+                  <Text style={styles.resultTitle}>Quiz Completed!</Text>
+                  <Text style={styles.resultScoreBadge}>{quizResult.percentage}</Text>
+                  <Text style={styles.resultScoreText}>
+                    Your Score: {quizResult.score} / {quizResult.total}
+                  </Text>
+                </View>
+
+                <View style={styles.resultStatsRow}>
+                  <View style={styles.resultStatBox}>
+                    <Text style={[styles.resultStatVal, { color: '#16a34a' }]}>{quizResult.correctAnswers}</Text>
+                    <Text style={styles.resultStatLabel}>Correct</Text>
                   </View>
-                  <View style={styles.heroIconCircle}>
-                    <Ionicons name="sparkles" size={26} color="#ffffff" />
+                  <View style={styles.resultStatBox}>
+                    <Text style={[styles.resultStatVal, { color: '#dc2626' }]}>{quizResult.incorrectAnswers}</Text>
+                    <Text style={styles.resultStatLabel}>Incorrect</Text>
+                  </View>
+                  <View style={styles.resultStatBox}>
+                    <Text style={[styles.resultStatVal, { color: '#64748b' }]}>{quizResult.unanswered}</Text>
+                    <Text style={styles.resultStatLabel}>Unanswered</Text>
                   </View>
                 </View>
 
-                <TouchableOpacity
-                  style={styles.createQuizBtn}
-                  activeOpacity={0.85}
-                  onPress={() => setShowCreateModal(true)}
-                >
-                  <Ionicons name="add-circle-outline" size={20} color="#1d4ed8" style={{ marginRight: 6 }} />
-                  <Text style={styles.createQuizBtnText}>Create Custom AI Quiz</Text>
-                </TouchableOpacity>
-              </LinearGradient>
-
-              {/* Quick Preset Quizzes */}
-              <Text style={styles.sectionTitle}>Featured Practice Sets</Text>
-
-              {/* 50 Questions Grand Mock Test Card */}
-              <TouchableOpacity
-                style={[styles.presetCard, { borderColor: 'rgba(0, 229, 255, 0.35)', backgroundColor: 'rgba(15, 23, 42, 0.95)' }]}
-                activeOpacity={0.8}
-                onPress={startMock50Quiz}
-              >
-                <View style={styles.presetHeader}>
-                  <View style={[styles.examTag, { backgroundColor: 'rgba(0, 229, 255, 0.18)' }]}>
-                    <Text style={[styles.examTagText, { color: '#00e5ff' }]}>GRAND ALL-INDIA MOCK</Text>
-                  </View>
-                  <Text style={[styles.presetMeta, { color: '#38bdf8', fontWeight: '700' }]}>50 Questions • 60 Mins</Text>
-                </View>
-                <Text style={styles.presetTitle}>Full-Length 50Q All-India Grand Mock Test</Text>
-                <Text style={styles.presetDesc}>Experience real exam endurance with 50 curated questions across Physics, Chemistry, Math & CS with instant AI grading.</Text>
-                <View style={styles.presetActionRow}>
-                  <Text style={[styles.startActionText, { color: '#00e5ff' }]}>Take 50-Q Quiz Now →</Text>
-                  <View style={[styles.difficultyBadge, { backgroundColor: 'rgba(234, 179, 8, 0.2)' }]}>
-                    <Text style={[styles.difficultyText, { color: '#facc15' }]}>50 Qs Max</Text>
-                  </View>
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.presetCard}
-                activeOpacity={0.8}
-                onPress={() => startQuiz(getUniqueQuizQuestions({ exam: 'JEE Main', subject: 'Physics', count: 6 }), 10)}
-              >
-                <View style={styles.presetHeader}>
-                  <View style={styles.examTag}>
-                    <Text style={styles.examTagText}>JEE MAIN 2024</Text>
-                  </View>
-                  <Text style={styles.presetMeta}>6 Questions • 10 Mins</Text>
-                </View>
-                <Text style={styles.presetTitle}>Physics: Mechanics & Electromagnetism Mock</Text>
-                <Text style={styles.presetDesc}>Kinematics, rotational dynamics, Biot-Savart & photo-electric effect.</Text>
-                <View style={styles.presetActionRow}>
-                  <Text style={styles.startActionText}>Start Quiz Now →</Text>
-                  <View style={styles.difficultyBadge}>
-                    <Text style={styles.difficultyText}>Moderate</Text>
-                  </View>
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.presetCard}
-                activeOpacity={0.8}
-                onPress={() => startQuiz(getUniqueQuizQuestions({ exam: 'JEE Advanced', subject: 'Mathematics', count: 4 }), 15)}
-              >
-                <View style={styles.presetHeader}>
-                  <View style={[styles.examTag, { backgroundColor: 'rgba(168, 85, 247, 0.18)' }]}>
-                    <Text style={[styles.examTagText, { color: '#c084fc' }]}>JEE ADVANCED</Text>
-                  </View>
-                  <Text style={styles.presetMeta}>4 Questions • 15 Mins</Text>
-                </View>
-                <Text style={styles.presetTitle}>Mathematics: Definite Integrals & Matrices</Text>
-                <Text style={styles.presetDesc}>High-yield calculus and linear algebra derivations.</Text>
-                <View style={styles.presetActionRow}>
-                  <Text style={styles.startActionText}>Start Quiz Now →</Text>
-                  <View style={styles.difficultyBadge}>
-                    <Text style={styles.difficultyText}>Advanced</Text>
-                  </View>
-                </View>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.presetCard}
-                activeOpacity={0.8}
-                onPress={() => startQuiz(getUniqueQuizQuestions({ exam: 'GATE CS', subject: 'Data Structures', count: 4 }), 10)}
-              >
-                <View style={styles.presetHeader}>
-                  <View style={[styles.examTag, { backgroundColor: 'rgba(16, 185, 129, 0.18)' }]}>
-                    <Text style={[styles.examTagText, { color: '#34d399' }]}>GATE CS 2024</Text>
-                  </View>
-                  <Text style={styles.presetMeta}>4 Questions • 10 Mins</Text>
-                </View>
-                <Text style={styles.presetTitle}>Computer Science: Data Structures & Algorithms</Text>
-                <Text style={styles.presetDesc}>BST complexities, priority queues & shortest path theorems.</Text>
-                <View style={styles.presetActionRow}>
-                  <Text style={styles.startActionText}>Start Quiz Now →</Text>
-                  <View style={styles.difficultyBadge}>
-                    <Text style={styles.difficultyText}>Moderate</Text>
-                  </View>
-                </View>
-              </TouchableOpacity>
-            </ScrollView>
-          ) : isQuizCompleted ? (
-            /* SCORECARD & DETAILED SOLUTIONS */
-            <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent}>
-              <View style={styles.scorecardCard}>
-                <View style={styles.trophyCircle}>
-                  <Text style={{ fontSize: 36 }}>🏆</Text>
-                </View>
-                <Text style={styles.scorecardTitle}>Quiz Evaluation Complete!</Text>
-                <Text style={styles.scorecardSub}>Your performance breakdown is ready</Text>
-
-                <View style={styles.scoreStatsRow}>
-                  <View style={styles.statBox}>
-                    <Text style={styles.statNum}>{scoreResults.correct}</Text>
-                    <Text style={styles.statLabel}>Correct</Text>
-                  </View>
-                  <View style={styles.statBox}>
-                    <Text style={[styles.statNum, { color: '#ef4444' }]}>
-                      {scoreResults.attempted - scoreResults.correct}
-                    </Text>
-                    <Text style={styles.statLabel}>Incorrect</Text>
-                  </View>
-                  <View style={styles.statBox}>
-                    <Text style={[styles.statNum, { color: '#00e5ff' }]}>
-                      {scoreResults.percentage}%
-                    </Text>
-                    <Text style={styles.statLabel}>Accuracy</Text>
-                  </View>
-                </View>
-
-                <TouchableOpacity
-                  style={styles.retakeBtn}
-                  onPress={() => setIsTakingQuiz(false)}
-                >
-                  <Text style={styles.retakeBtnText}>Return to Quiz Hub</Text>
+                <TouchableOpacity style={styles.primaryBtn} onPress={() => setQuizResult(null)}>
+                  <Ionicons name="add-circle-outline" size={18} color="#ffffff" />
+                  <Text style={styles.primaryBtnText}>Create Another Quiz</Text>
                 </TouchableOpacity>
               </View>
+            )}
 
-              {/* Step-by-Step Question Review */}
-              <Text style={styles.sectionTitle}>Question Review & Detailed Explanations ({activeQuestions.length} Questions)</Text>
-              {activeQuestions.map((q, idx) => {
-                const userAns = userAnswers[idx];
-                const isCorrect = userAns === q.correctIndex;
-                const isAttempted = userAns !== undefined;
+            {/* Live Taking Quiz Screen */}
+            {isTakingQuiz && activeQuiz && (
+              <View style={styles.takingQuizContainer}>
+                {/* Timer and Progress bar */}
+                <View style={styles.quizTopBar}>
+                  <View style={styles.timerChip}>
+                    <Ionicons name="time-outline" size={16} color={secondsLeft < 120 ? '#dc2626' : '#2563eb'} />
+                    <Text style={[styles.timerChipText, secondsLeft < 120 && { color: '#dc2626' }]}>
+                      {formatTime(secondsLeft)}
+                    </Text>
+                  </View>
+                  <Text style={styles.quizProgressText}>
+                    Question {currentQIndex + 1} of {activeQuiz.questions.length}
+                  </Text>
+                </View>
 
-                return (
-                  <View key={`${q.id || 'q'}-${idx}`} style={styles.solutionCard}>
-                    <View style={styles.solutionTopRow}>
-                      <Text style={styles.solutionQNum}>Question {idx + 1}</Text>
-                      <View style={[styles.statusPill, isCorrect ? styles.statusPillGreen : isAttempted ? styles.statusPillRed : styles.statusPillGray]}>
-                        <Text style={styles.statusPillText}>
-                          {isCorrect ? 'Correct +4' : isAttempted ? 'Incorrect -1' : 'Unattempted'}
-                        </Text>
-                      </View>
-                    </View>
+                {/* Question Card */}
+                {activeQuiz.questions[currentQIndex] && (
+                  <View style={styles.questionCard}>
+                    <Text style={styles.questionPrompt}>
+                      {cleanPrompt(activeQuiz.questions[currentQIndex].prompt)}
+                    </Text>
 
-                    <Text style={styles.solutionQText}>{q.question}</Text>
-                    {q.formula && (
-                      <View style={styles.formulaBox}>
-                        <Text style={styles.formulaText}>{q.formula}</Text>
-                      </View>
-                    )}
-
-                    <View style={styles.solutionOptions}>
-                      {q.options.map((opt: string, optIdx: number) => {
-                        const isThisCorrect = optIdx === q.correctIndex;
-                        const isUserPick = optIdx === userAns;
-
-                        let optStyle = styles.solOptDefault;
-                        if (isThisCorrect) optStyle = styles.solOptCorrect;
-                        else if (isUserPick && !isThisCorrect) optStyle = styles.solOptWrong;
-
+                    {/* Options */}
+                    <View style={styles.optionsList}>
+                      {activeQuiz.questions[currentQIndex].options.map((opt, optIdx) => {
+                        const qId = activeQuiz.questions[currentQIndex].id;
+                        const isSelected = selectedAnswers[qId] === opt;
+                        const letters = ['A', 'B', 'C', 'D', 'E'];
                         return (
-                          <View key={optIdx} style={[styles.solOptBox, optStyle]}>
-                            <Text style={styles.solOptLetter}>
-                              {String.fromCharCode(65 + optIdx)}.
+                          <TouchableOpacity
+                            key={optIdx}
+                            style={[styles.optionItem, isSelected && styles.optionItemSelected]}
+                            onPress={() => {
+                              setSelectedAnswers((prev) => ({
+                                ...prev,
+                                [qId]: opt,
+                              }));
+                            }}
+                          >
+                            <View style={[styles.optionLetterBox, isSelected && styles.optionLetterBoxSelected]}>
+                              <Text
+                                style={[styles.optionLetterText, isSelected && styles.optionLetterTextSelected]}
+                              >
+                                {letters[optIdx] || optIdx + 1}
+                              </Text>
+                            </View>
+                            <Text style={[styles.optionText, isSelected && styles.optionTextSelected]}>
+                              {cleanPrompt(opt)}
                             </Text>
-                            <Text style={styles.solOptText}>{opt}</Text>
-                            {isThisCorrect && <Ionicons name="checkmark-circle" size={16} color="#10b981" />}
-                            {isUserPick && !isThisCorrect && <Ionicons name="close-circle" size={16} color="#ef4444" />}
-                          </View>
+                          </TouchableOpacity>
                         );
                       })}
                     </View>
-
-                    <View style={styles.explanationBox}>
-                      <Text style={styles.explanationHeader}>AI Concept & Mathematical Explanation:</Text>
-                      <Text style={styles.explanationBody}>{q.explanation}</Text>
-                    </View>
                   </View>
-                );
-              })}
-            </ScrollView>
-          ) : (
-            /* ACTIVE QUIZ TAKING INTERFACE (matching /quiz/<id>/take) */
-            <View style={{ flex: 1 }}>
-              {/* Quiz Control Bar: Timer, Question Count, Review Toggle */}
-              <View style={styles.quizActiveHeader}>
-                <TouchableOpacity
-                  style={styles.exitQuizBtn}
-                  onPress={() => {
-                    Alert.alert('Exit Quiz?', 'Your current progress will be lost.', [
-                      { text: 'Cancel', style: 'cancel' },
-                      { text: 'Exit', style: 'destructive', onPress: () => setIsTakingQuiz(false) },
-                    ]);
-                  }}
-                >
-                  <Ionicons name="close" size={20} color="#94a3b8" />
-                </TouchableOpacity>
+                )}
 
-                <View style={styles.progressBadge}>
-                  <Text style={styles.progressBadgeText}>
-                    Q {currentQIndex + 1} of {activeQuestions.length}
-                  </Text>
+                {/* Navigation and Submit Buttons */}
+                <View style={styles.quizNavRow}>
+                  <TouchableOpacity
+                    style={[styles.secondaryBtn, currentQIndex === 0 && { opacity: 0.4 }]}
+                    disabled={currentQIndex === 0}
+                    onPress={() => setCurrentQIndex((i) => Math.max(0, i - 1))}
+                  >
+                    <Ionicons name="arrow-back" size={18} color="#2563eb" />
+                    <Text style={styles.secondaryBtnText}>Previous</Text>
+                  </TouchableOpacity>
+
+                  {currentQIndex < activeQuiz.questions.length - 1 ? (
+                    <TouchableOpacity
+                      style={styles.primaryBtn}
+                      onPress={() => setCurrentQIndex((i) => i + 1)}
+                    >
+                      <Text style={styles.primaryBtnText}>Next</Text>
+                      <Ionicons name="arrow-forward" size={18} color="#ffffff" />
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity
+                      style={[styles.primaryBtn, { backgroundColor: '#16a34a' }]}
+                      onPress={handleSubmitQuiz}
+                      disabled={isSubmitting}
+                    >
+                      {isSubmitting ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <>
+                          <Ionicons name="checkmark-done" size={18} color="#ffffff" />
+                          <Text style={styles.primaryBtnText}>Submit Quiz</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  )}
                 </View>
-
-                <View style={styles.timerBadge}>
-                  <Ionicons name="time-outline" size={16} color="#00e5ff" style={{ marginRight: 5 }} />
-                  <Text style={styles.timerText}>{formatTimer(secondsRemaining)}</Text>
-                </View>
-
-                <TouchableOpacity
-                  style={[styles.reviewBtn, markedForReview[currentQIndex] && styles.reviewBtnActive]}
-                  onPress={toggleMarkForReview}
-                >
-                  <Ionicons
-                    name={markedForReview[currentQIndex] ? 'bookmark' : 'bookmark-outline'}
-                    size={16}
-                    color={markedForReview[currentQIndex] ? '#f59e0b' : '#94a3b8'}
-                  />
-                  <Text style={[styles.reviewBtnText, markedForReview[currentQIndex] && { color: '#f59e0b' }]}>
-                    {markedForReview[currentQIndex] ? 'Review Marked' : 'Mark Review'}
-                  </Text>
-                </TouchableOpacity>
               </View>
+            )}
 
-              {/* Horizontal Question Stepper / Navigator */}
-              <View style={styles.stepperBar}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12 }}>
-                  {activeQuestions.map((q, idx) => {
-                    const isCurrent = idx === currentQIndex;
-                    const isAnswered = userAnswers[idx] !== undefined;
-                    const isMarked = markedForReview[idx];
-
-                    let pillStyle = styles.stepPillDefault;
-                    if (isCurrent) pillStyle = styles.stepPillActive;
-                    else if (isMarked) pillStyle = styles.stepPillMarked;
-                    else if (isAnswered) pillStyle = styles.stepPillAnswered;
-
-                    return (
-                      <TouchableOpacity
-                        key={idx}
-                        onPress={() => setCurrentQIndex(idx)}
-                        style={[styles.stepPill, pillStyle]}
-                      >
-                        <Text style={[styles.stepPillText, isCurrent && { color: '#ffffff', fontWeight: '800' }]}>
-                          {idx + 1}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </View>
-
-              {/* Question Card */}
-              <ScrollView style={styles.quizQuestionScroll} contentContainerStyle={{ padding: 16 }}>
-                <View style={styles.qMetaRow}>
-                  <View style={styles.examTag}>
-                    <Text style={styles.examTagText}>{currentQ.exam}</Text>
-                  </View>
-                  <Text style={styles.subjectMetaText}>{currentQ.subject} • {currentQ.topic}</Text>
+            {/* Quiz Creator Form (Default when not taking quiz) */}
+            {!isTakingQuiz && !quizResult && (
+              <View style={styles.creatorCard}>
+                <View style={styles.cardHeader}>
+                  <Ionicons name="bulb" size={24} color="#2563eb" />
+                  <Text style={styles.cardTitle}>Create AI Quiz</Text>
                 </View>
-
-                <Text style={styles.qMainText}>
-                  {currentQIndex + 1}. {currentQ.question}
+                <Text style={styles.cardSubtitle}>
+                  Powered live by ApnaCareerAI models with zero repeated questions.
                 </Text>
 
-                {currentQ.formula && (
-                  <View style={styles.formulaMonospaceBox}>
-                    <Ionicons name="code-slash" size={14} color="#00e5ff" style={{ marginRight: 6 }} />
-                    <Text style={styles.formulaMonospaceText}>{currentQ.formula}</Text>
-                  </View>
-                )}
+                {/* 1. Target Exam */}
+                <Text style={styles.fieldLabel}>Target Exam</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+                  {EXAM_TYPES.map((exam) => (
+                    <TouchableOpacity
+                      key={exam}
+                      style={[styles.chip, selectedExam === exam && styles.chipActive]}
+                      onPress={() => setSelectedExam(exam)}
+                    >
+                      <Text style={[styles.chipText, selectedExam === exam && styles.chipTextActive]}>
+                        {exam}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
 
-                {/* 4 Selectable Option Tiles */}
-                <View style={styles.optionsList}>
-                  {currentQ.options.map((optText: string, optIdx: number) => {
-                    const isSelected = userAnswers[currentQIndex] === optIdx;
-
-                    return (
+                {/* 2. Subject */}
+                <Text style={styles.fieldLabel}>Subject</Text>
+                {loadingMetadata ? (
+                  <ActivityIndicator size="small" color="#2563eb" style={{ alignSelf: 'flex-start', marginVertical: 8 }} />
+                ) : (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+                    {availableSubjects.map((subj) => (
                       <TouchableOpacity
-                        key={optIdx}
-                        style={[styles.optionTile, isSelected && styles.optionTileSelected]}
-                        activeOpacity={0.7}
-                        onPress={() => handleSelectOption(optIdx)}
+                        key={subj}
+                        style={[styles.chip, selectedSubject === subj && styles.chipActive]}
+                        onPress={() => setSelectedSubject(subj)}
                       >
-                        <View style={[styles.optionIndexCircle, isSelected && styles.optionIndexCircleSelected]}>
-                          <Text style={[styles.optionIndexText, isSelected && styles.optionIndexTextSelected]}>
-                            {String.fromCharCode(65 + optIdx)}
-                          </Text>
-                        </View>
-                        <Text style={[styles.optionTileText, isSelected && styles.optionTileTextSelected]}>
-                          {optText}
+                        <Text style={[styles.chipText, selectedSubject === subj && styles.chipTextActive]}>
+                          {subj}
                         </Text>
                       </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </ScrollView>
-
-              {/* Bottom Nav: Previous, Next, Submit */}
-              <View style={styles.quizBottomBar}>
-                <TouchableOpacity
-                  style={[styles.navBtn, currentQIndex === 0 && styles.navBtnDisabled]}
-                  disabled={currentQIndex === 0}
-                  onPress={() => setCurrentQIndex((i) => i - 1)}
-                >
-                  <Ionicons name="arrow-back" size={16} color={currentQIndex === 0 ? '#475569' : '#ffffff'} />
-                  <Text style={[styles.navBtnText, currentQIndex === 0 && { color: '#475569' }]}>Prev</Text>
-                </TouchableOpacity>
-
-                {currentQIndex < activeQuestions.length - 1 ? (
-                  <TouchableOpacity
-                    style={[styles.navBtn, styles.navBtnPrimary]}
-                    onPress={() => setCurrentQIndex((i) => i + 1)}
-                  >
-                    <Text style={styles.navBtnPrimaryText}>Next Question</Text>
-                    <Ionicons name="arrow-forward" size={16} color="#ffffff" />
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    style={[styles.navBtn, styles.navBtnSubmit]}
-                    onPress={() => {
-                      Alert.alert(
-                        'Submit Quiz?',
-                        `You have answered ${scoreResults.attempted} out of ${activeQuestions.length} questions.`,
-                        [
-                          { text: 'Review Answers', style: 'cancel' },
-                          { text: 'Confirm Submit', onPress: finishQuiz },
-                        ]
-                      );
-                    }}
-                  >
-                    <Text style={styles.navBtnSubmitText}>Finish & Grade</Text>
-                    <Ionicons name="checkmark-done" size={16} color="#ffffff" />
-                  </TouchableOpacity>
+                    ))}
+                  </ScrollView>
                 )}
-              </View>
-            </View>
-          )}
-        </View>
-      )}
 
-      {/* SUBTAB 2: PYQ VAULT (matches /pyq/) */}
-      {activeSubTab === 'pyq' && (
-        <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent}>
-          <Text style={styles.sectionTitle}>Official Previous Year Papers</Text>
-          <Text style={styles.sectionSubtitle}>Complete question sets with answer keys & video derivations</Text>
-
-          <View style={styles.pyqList}>
-            {[
-              { exam: 'JEE Main', year: '2024', shift: 'Session 1 (Jan 27)', questions: 90, subject: 'Physics, Chem, Math' },
-              { exam: 'JEE Main', year: '2023', shift: 'Session 2 (Apr 08)', questions: 90, subject: 'Physics, Chem, Math' },
-              { exam: 'JEE Advanced', year: '2024', shift: 'Paper 1 & 2', questions: 108, subject: 'PCM Advanced' },
-              { exam: 'NEET UG', year: '2024', shift: 'All India Code R1', questions: 200, subject: 'Physics, Chem, Biology' },
-              { exam: 'GATE CS', year: '2024', shift: 'Forenoon Session', questions: 65, subject: 'Computer Science & IT' },
-              { exam: 'UPSC CSE', year: '2023', shift: 'GS Paper 1 (Prelims)', questions: 100, subject: 'General Studies' },
-            ].map((p, idx) => (
-              <View key={idx} style={styles.pyqCard}>
-                <View style={styles.pyqTopRow}>
-                  <View style={styles.examTag}>
-                    <Text style={styles.examTagText}>{p.exam} {p.year}</Text>
-                  </View>
-                  <Text style={styles.pyqShiftText}>{p.shift}</Text>
+                {/* 3. Difficulty */}
+                <Text style={styles.fieldLabel}>Difficulty Level</Text>
+                <View style={styles.difficultyRow}>
+                  {(['basic', 'moderate', 'advanced'] as const).map((lvl) => (
+                    <TouchableOpacity
+                      key={lvl}
+                      style={[styles.difficultyBtn, difficulty === lvl && styles.difficultyBtnActive]}
+                      onPress={() => setDifficulty(lvl)}
+                    >
+                      <Text
+                        style={[
+                          styles.difficultyBtnText,
+                          difficulty === lvl && styles.difficultyBtnTextActive,
+                        ]}
+                      >
+                        {lvl.charAt(0).toUpperCase() + lvl.slice(1)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
                 </View>
 
-                <Text style={styles.pyqSubject}>{p.subject}</Text>
-                <Text style={styles.pyqMeta}>{p.questions} Questions • Official NTA/IIT Solutions</Text>
+                {/* 4. Question Count & Duration */}
+                <View style={styles.statsRowInputs}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={styles.fieldLabel}>Questions (Max 50)</Text>
+                    <View style={styles.numberInputBox}>
+                      {[5, 10, 20, 50].map((num) => (
+                        <TouchableOpacity
+                          key={num}
+                          style={[styles.numChip, totalQuestions === num && styles.numChipActive]}
+                          onPress={() => setTotalQuestions(num)}
+                        >
+                          <Text
+                            style={[
+                              styles.numChipText,
+                              totalQuestions === num && styles.numChipTextActive,
+                            ]}
+                          >
+                            {num}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
 
-                <View style={styles.pyqActions}>
+                  <View style={{ flex: 1, marginLeft: 8 }}>
+                    <Text style={styles.fieldLabel}>Time (Mins)</Text>
+                    <View style={styles.numberInputBox}>
+                      {[5, 15, 30, 60].map((mins) => (
+                        <TouchableOpacity
+                          key={mins}
+                          style={[styles.numChip, timeMinutes === mins && styles.numChipActive]}
+                          onPress={() => setTimeMinutes(mins)}
+                        >
+                          <Text
+                            style={[styles.numChipText, timeMinutes === mins && styles.numChipTextActive]}
+                          >
+                            {mins}m
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                </View>
+
+                {/* Generate Button */}
+                <TouchableOpacity
+                  style={[styles.generateBtn, isGenerating && { opacity: 0.7 }]}
+                  onPress={handleStartQuiz}
+                  disabled={isGenerating}
+                >
+                  {isGenerating ? (
+                    <View style={styles.generatingState}>
+                      <ActivityIndicator size="small" color="#ffffff" />
+                      <Text style={styles.generatingText}>{generationStatus}</Text>
+                    </View>
+                  ) : (
+                    <>
+                      <Ionicons name="sparkles" size={20} color="#ffffff" />
+                      <Text style={styles.generateBtnText}>Generate Unique Quiz with AI</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
+          </>
+        )}
+
+        {/* TAB 2: FOCUS POMODORO TIMER */}
+        {activeTab === 'timer' && (
+          <View style={styles.timerCard}>
+            <View style={styles.cardHeader}>
+              <Ionicons name="timer" size={24} color="#2563eb" />
+              <Text style={styles.cardTitle}>Study Sprint Timer</Text>
+            </View>
+
+            <View style={styles.pomodoroCircle}>
+              <Text style={styles.pomodoroDigits}>{formatTime(timerSeconds)}</Text>
+              <Text style={styles.pomodoroLabel}>
+                {timerMode === 'work' ? 'Deep Work Session' : 'Rest & Relax'}
+              </Text>
+            </View>
+
+            <View style={styles.streakIndicator}>
+              <Ionicons name="flame" size={20} color="#ea580c" />
+              <Text style={styles.streakIndicatorText}>{streakCount} Study Sprints Completed Today</Text>
+            </View>
+
+            <View style={styles.timerControls}>
+              <TouchableOpacity
+                style={[styles.primaryBtn, { flex: 1, marginRight: 8 }]}
+                onPress={() => setIsTimerRunning(!isTimerRunning)}
+              >
+                <Ionicons name={isTimerRunning ? 'pause' : 'play'} size={18} color="#ffffff" />
+                <Text style={styles.primaryBtnText}>{isTimerRunning ? 'Pause' : 'Start Focus'}</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.secondaryBtn, { paddingHorizontal: 20 }]}
+                onPress={() => {
+                  setIsTimerRunning(false);
+                  setTimerSeconds(25 * 60);
+                  setTimerMode('work');
+                }}
+              >
+                <Ionicons name="refresh" size={18} color="#2563eb" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {/* TAB 3: PREVIOUS YEAR QUESTIONS */}
+        {activeTab === 'pyq' && (
+          <View style={styles.pyqCard}>
+            <View style={styles.cardHeader}>
+              <Ionicons name="library" size={24} color="#2563eb" />
+              <Text style={styles.cardTitle}>Official PYQ Repository</Text>
+            </View>
+            <Text style={styles.cardSubtitle}>
+              Authentic past paper questions compiled across JEE, NEET, GATE, and UPSC.
+            </Text>
+
+            {['JEE Main (2020-2024)', 'NEET UG (2019-2024)', 'GATE CS (2018-2024)', 'UPSC Prelims (2015-2024)'].map(
+              (examTitle, idx) => (
+                <View key={idx} style={styles.pyqItem}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.pyqTitle}>{examTitle}</Text>
+                    <Text style={styles.pyqSubtitle}>Chapter-wise curated with step-by-step AI answers</Text>
+                  </View>
                   <TouchableOpacity
                     style={styles.pyqPracticeBtn}
                     onPress={() => {
-                      const primarySubject = p.subject.split(',')[0].trim();
-                      const pool = getUniqueQuizQuestions({ exam: p.exam, subject: primarySubject, count: 15 });
-                      startQuiz(pool, 15);
-                      setActiveSubTab('quizzes');
+                      setSelectedExam(examTitle.split(' ')[0]);
+                      setActiveTab('quiz');
                     }}
                   >
-                    <Ionicons name="play" size={14} color="#ffffff" style={{ marginRight: 4 }} />
-                    <Text style={styles.pyqPracticeText}>Practice Paper</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={styles.pyqDownloadBtn}
-                    onPress={() => Alert.alert('Download Started 📄', `${p.exam} ${p.year} paper downloaded with official keys.`)}
-                  >
-                    <Ionicons name="download-outline" size={16} color="#00e5ff" />
-                    <Text style={styles.pyqDownloadText}>PDF Keys</Text>
+                    <Text style={styles.pyqPracticeBtnText}>Practice</Text>
                   </TouchableOpacity>
                 </View>
-              </View>
-            ))}
+              )
+            )}
           </View>
-        </ScrollView>
-      )}
-
-      {/* SUBTAB 3: POMODORO FOCUS TIMER (matches /engagement/timer) */}
-      {activeSubTab === 'timer' && (
-        <ScrollView style={styles.scrollArea} contentContainerStyle={[styles.scrollContent, { alignItems: 'center' }]}>
-          <Text style={styles.sectionTitle}>Deep Study Pomodoro</Text>
-          <Text style={styles.sectionSubtitle}>25-minute deep focus intervals with scientific rest breaks</Text>
-
-          {/* Mode Switcher */}
-          <View style={styles.timerModeSwitch}>
-            <TouchableOpacity
-              style={[styles.timerModeBtn, pomodoroMode === 'work' && styles.timerModeBtnActive]}
-              onPress={() => {
-                setIsPomodoroRunning(false);
-                setPomodoroMode('work');
-                setPomodoroSeconds(25 * 60);
-              }}
-            >
-              <Text style={[styles.timerModeText, pomodoroMode === 'work' && styles.timerModeTextActive]}>
-                25m Focus
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.timerModeBtn, pomodoroMode === 'break' && styles.timerModeBtnActive]}
-              onPress={() => {
-                setIsPomodoroRunning(false);
-                setPomodoroMode('break');
-                setPomodoroSeconds(5 * 60);
-              }}
-            >
-              <Text style={[styles.timerModeText, pomodoroMode === 'break' && styles.timerModeTextActive]}>
-                5m Short Break
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Giant Clock Circle */}
-          <View style={styles.clockCircle}>
-            <Text style={styles.clockDigital}>{formatTimer(pomodoroSeconds)}</Text>
-            <Text style={styles.clockStatusText}>
-              {isPomodoroRunning ? (pomodoroMode === 'work' ? '🔥 Focus Zone Active' : '☕ Relaxing Break') : 'Paused'}
-            </Text>
-          </View>
-
-          {/* Controls: Start / Pause / Reset */}
-          <View style={styles.clockControls}>
-            <TouchableOpacity
-              style={styles.resetClockBtn}
-              onPress={() => {
-                setIsPomodoroRunning(false);
-                setPomodoroSeconds(pomodoroMode === 'work' ? 25 * 60 : 5 * 60);
-              }}
-            >
-              <Ionicons name="refresh" size={20} color="#94a3b8" />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.playClockBtn}
-              onPress={() => setIsPomodoroRunning(!isPomodoroRunning)}
-            >
-              <LinearGradient colors={['#1d4ed8', '#00e5ff']} style={styles.playClockGradient}>
-                <Ionicons
-                  name={isPomodoroRunning ? 'pause' : 'play'}
-                  size={26}
-                  color="#ffffff"
-                />
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
-
-          {/* Streak Sessions Indicator */}
-          <View style={styles.streakDotsCard}>
-            <Text style={styles.streakDotsLabel}>Today's Focus Cycles Completed: {pomodoroStreak}</Text>
-            <View style={styles.streakDotsRow}>
-              {[1, 2, 3, 4, 5, 6].map((i) => (
-                <View
-                  key={i}
-                  style={[
-                    styles.streakDot,
-                    i <= pomodoroStreak && styles.streakDotFilled,
-                  ]}
-                />
-              ))}
-            </View>
-          </View>
-        </ScrollView>
-      )}
-
-      {/* SUBTAB 4: LEADERBOARD (matches /engagement/leaderboard) */}
-      {activeSubTab === 'leaderboard' && (
-        <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollContent}>
-          <Text style={styles.sectionTitle}>All-India Scholar Ranks</Text>
-          <Text style={styles.sectionSubtitle}>Top performers ranked by weekly quiz accuracy & doubts solved</Text>
-
-          {/* Podium for Top 3 */}
-          <View style={styles.podiumContainer}>
-            {/* Rank 2 - Silver */}
-            <View style={[styles.podiumColumn, { height: 130 }]}>
-              <View style={styles.podiumAvatar}>
-                <Text style={{ fontSize: 20 }}>🥈</Text>
-              </View>
-              <Text style={styles.podiumName}>Rohan V.</Text>
-              <Text style={styles.podiumPoints}>2,840 pts</Text>
-              <View style={[styles.podiumBlock, { height: 60, backgroundColor: '#475569' }]}>
-                <Text style={styles.podiumRankNum}>2</Text>
-              </View>
-            </View>
-
-            {/* Rank 1 - Gold */}
-            <View style={[styles.podiumColumn, { height: 160 }]}>
-              <View style={[styles.podiumAvatar, { borderColor: '#eab308', borderWidth: 2 }]}>
-                <Text style={{ fontSize: 24 }}>🥇</Text>
-              </View>
-              <Text style={[styles.podiumName, { color: '#facc15' }]}>Aditi S.</Text>
-              <Text style={styles.podiumPoints}>3,420 pts</Text>
-              <View style={[styles.podiumBlock, { height: 90, backgroundColor: '#ca8a04' }]}>
-                <Text style={styles.podiumRankNum}>1</Text>
-              </View>
-            </View>
-
-            {/* Rank 3 - Bronze */}
-            <View style={[styles.podiumColumn, { height: 115 }]}>
-              <View style={styles.podiumAvatar}>
-                <Text style={{ fontSize: 20 }}>🥉</Text>
-              </View>
-              <Text style={styles.podiumName}>Varun K.</Text>
-              <Text style={styles.podiumPoints}>2,610 pts</Text>
-              <View style={[styles.podiumBlock, { height: 45, backgroundColor: '#92400e' }]}>
-                <Text style={styles.podiumRankNum}>3</Text>
-              </View>
-            </View>
-          </View>
-
-          {/* User Rankings Table */}
-          <View style={styles.ranksList}>
-            {[
-              { rank: 4, name: 'Priya Sharma', exam: 'JEE Main', score: '2,480 pts', streak: '12d 🔥' },
-              { rank: 5, name: 'Ananya Verma', exam: 'NEET UG', score: '2,350 pts', streak: '9d 🔥' },
-              { rank: 6, name: 'Karthik (You)', exam: 'JEE Adv', score: '2,190 pts', streak: '5d 🔥', isUser: true },
-              { rank: 7, name: 'Devendra P.', exam: 'GATE CS', score: '2,040 pts', streak: '7d 🔥' },
-            ].map((u) => (
-              <View key={u.rank} style={[styles.rankRow, u.isUser && styles.rankRowUser]}>
-                <Text style={styles.rankColNum}>#{u.rank}</Text>
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={[styles.rankColName, u.isUser && { color: '#00e5ff' }]}>{u.name}</Text>
-                  <Text style={styles.rankColExam}>{u.exam} • {u.streak}</Text>
-                </View>
-                <Text style={styles.rankColScore}>{u.score}</Text>
-              </View>
-            ))}
-          </View>
-        </ScrollView>
-      )}
-
-      {/* CREATE QUIZ MODAL (matches /quiz/create) */}
-      <Modal
-        visible={showCreateModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowCreateModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Configure AI Quiz</Text>
-              <TouchableOpacity onPress={() => setShowCreateModal(false)}>
-                <Ionicons name="close" size={22} color="#94a3b8" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {/* Exam Picker */}
-              <Text style={styles.modalFieldLabel}>Target Examination</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
-                {EXAM_TYPES.map((exam) => (
-                  <TouchableOpacity
-                    key={exam}
-                    style={[styles.chipItem, selectedExam === exam && styles.chipItemActive]}
-                    onPress={() => {
-                      setSelectedExam(exam);
-                      const subList = SUBJECTS_MAP[exam] || ['Physics'];
-                      setSelectedSubject(subList[0]);
-                    }}
-                  >
-                    <Text style={[styles.chipText, selectedExam === exam && styles.chipTextActive]}>
-                      {exam}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-
-              {/* Subject Picker */}
-              <Text style={styles.modalFieldLabel}>Subject</Text>
-              <View style={styles.chipsWrap}>
-                {(SUBJECTS_MAP[selectedExam] || ['Physics']).map((sub) => (
-                  <TouchableOpacity
-                    key={sub}
-                    style={[styles.chipItem, selectedSubject === sub && styles.chipItemActive]}
-                    onPress={() => setSelectedSubject(sub)}
-                  >
-                    <Text style={[styles.chipText, selectedSubject === sub && styles.chipTextActive]}>
-                      {sub}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              {/* Difficulty */}
-              <Text style={styles.modalFieldLabel}>Difficulty Level</Text>
-              <View style={styles.rowSelector}>
-                {(['Basic', 'Moderate', 'Advanced'] as const).map((diff) => (
-                  <TouchableOpacity
-                    key={diff}
-                    style={[styles.diffBtn, selectedDifficulty === diff && styles.diffBtnActive]}
-                    onPress={() => setSelectedDifficulty(diff)}
-                  >
-                    <Text style={[styles.diffBtnText, selectedDifficulty === diff && styles.diffBtnTextActive]}>
-                      {diff}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              {/* Question Count (Max 50) */}
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, marginBottom: 8 }}>
-                <Text style={styles.modalFieldLabel}>Question Count (Max 50)</Text>
-                <Text style={{ fontSize: 11.5, color: '#00e5ff', fontWeight: '800' }}>
-                  {questionCount} Questions Selected
-                </Text>
-              </View>
-
-              {/* Quick Preset Buttons for Question Count */}
-              <View style={styles.quickCountRow}>
-                {[5, 10, 20, 30, 50].map((num) => (
-                  <TouchableOpacity
-                    key={num}
-                    style={[
-                      styles.quickCountChip,
-                      questionCount === num && styles.quickCountChipActive,
-                    ]}
-                    onPress={() => {
-                      setQuestionCount(num);
-                      if (num === 50 && timeMinutes < 45) setTimeMinutes(60);
-                      else if (num >= 30 && timeMinutes < 30) setTimeMinutes(45);
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.quickCountText,
-                        questionCount === num && styles.quickCountTextActive,
-                      ]}
-                    >
-                      {num} Qs
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-
-              {/* Stepper Inputs for Question Count & Duration */}
-              <View style={styles.rowTwoCols}>
-                <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={styles.modalFieldLabelSub}>Fine-tune Count (2-50)</Text>
-                  <View style={styles.stepperInput}>
-                    <TouchableOpacity
-                      style={styles.stepperBtn}
-                      onPress={() => setQuestionCount((c) => Math.max(2, c <= 10 ? c - 1 : c - 5))}
-                    >
-                      <Ionicons name="remove" size={16} color="#ffffff" />
-                    </TouchableOpacity>
-                    <Text style={styles.stepperValue}>{questionCount} Qs</Text>
-                    <TouchableOpacity
-                      style={styles.stepperBtn}
-                      onPress={() => setQuestionCount((c) => Math.min(50, c < 10 ? c + 1 : c + 5))}
-                    >
-                      <Ionicons name="add" size={16} color="#ffffff" />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.modalFieldLabelSub}>Duration (5-120 min)</Text>
-                  <View style={styles.stepperInput}>
-                    <TouchableOpacity
-                      style={styles.stepperBtn}
-                      onPress={() => setTimeMinutes((m) => Math.max(5, m - 5))}
-                    >
-                      <Ionicons name="remove" size={16} color="#ffffff" />
-                    </TouchableOpacity>
-                    <Text style={styles.stepperValue}>{timeMinutes} min</Text>
-                    <TouchableOpacity
-                      style={styles.stepperBtn}
-                      onPress={() => setTimeMinutes((m) => Math.min(120, m + 5))}
-                    >
-                      <Ionicons name="add" size={16} color="#ffffff" />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-
-              {/* Generate Trigger */}
-              <TouchableOpacity
-                style={styles.generateModalBtn}
-                onPress={handleGenerateQuiz}
-              >
-                <LinearGradient colors={['#1d4ed8', '#00e5ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.generateGradient}>
-                  <Ionicons name="sparkles" size={18} color="#ffffff" style={{ marginRight: 8 }} />
-                  <Text style={styles.generateBtnText}>Start {selectedExam} Quiz ({questionCount} Qs)</Text>
-                </LinearGradient>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-    </View>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#070b14',
+    backgroundColor: '#f8fafc',
   },
-  subNavBar: {
+  topSegment: {
     flexDirection: 'row',
-    backgroundColor: '#0b1120',
-    paddingVertical: 6,
-    paddingHorizontal: 8,
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    paddingTop: 56, // Leave room for floating drawer button
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    borderBottomColor: '#e2e8f0',
   },
-  subNavItem: {
+  segmentBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 8,
-    gap: 4,
   },
-  subNavItemActive: {
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
+  segmentBtnActive: {
+    backgroundColor: '#eff6ff',
   },
-  subNavText: {
-    fontSize: 11.5,
+  segmentText: {
+    fontSize: 13,
     fontWeight: '600',
-    color: '#94a3b8',
+    color: '#64748b',
+    marginLeft: 6,
   },
-  subNavTextActive: {
-    color: '#00e5ff',
-    fontWeight: '700',
-  },
-  scrollArea: {
-    flex: 1,
+  segmentTextActive: {
+    color: '#2563eb',
   },
   scrollContent: {
     padding: 16,
-    paddingBottom: 32,
+    paddingBottom: 40,
   },
-  quizHeroBanner: {
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 20,
-  },
-  heroRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 14,
-  },
-  heroTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
-  heroSub: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.85)',
-    marginTop: 4,
-    lineHeight: 16,
-  },
-  heroIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 12,
-  },
-  createQuizBtn: {
+  creatorCard: {
     backgroundColor: '#ffffff',
-    borderRadius: 12,
+    borderRadius: 16,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 11,
-  },
-  createQuizBtnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#1d4ed8',
-  },
-  sectionTitle: {
-    fontSize: 15.5,
-    fontWeight: '700',
-    color: '#f8fafc',
     marginBottom: 4,
   },
-  sectionSubtitle: {
-    fontSize: 12,
-    color: '#94a3b8',
-    marginBottom: 14,
+  cardTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#0f172a',
+    marginLeft: 8,
   },
-  presetCard: {
-    backgroundColor: '#111827',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    marginBottom: 12,
+  cardSubtitle: {
+    fontSize: 13,
+    color: '#64748b',
+    marginBottom: 16,
+    lineHeight: 18,
   },
-  presetHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  fieldLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+    marginTop: 12,
     marginBottom: 8,
   },
-  examTag: {
-    backgroundColor: 'rgba(0, 229, 255, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  examTagText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#00e5ff',
-  },
-  presetMeta: {
-    fontSize: 11.5,
-    color: '#94a3b8',
-  },
-  presetTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#f8fafc',
+  chipScroll: {
+    flexDirection: 'row',
     marginBottom: 4,
   },
-  presetDesc: {
-    fontSize: 12,
-    color: '#cbd5e1',
-    lineHeight: 16,
-    marginBottom: 10,
-  },
-  presetActionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.05)',
-    paddingTop: 8,
-  },
-  startActionText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#38bdf8',
-  },
-  difficultyBadge: {
-    backgroundColor: '#1e293b',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  difficultyText: {
-    fontSize: 10.5,
-    color: '#94a3b8',
-  },
-  // Active Quiz View
-  quizActiveHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  chip: {
+    backgroundColor: '#f1f5f9',
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
-    backgroundColor: '#0b1120',
-  },
-  exitQuizBtn: {
-    padding: 6,
-  },
-  timerBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0, 229, 255, 0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 8,
     borderRadius: 20,
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
-  timerText: {
+  chipActive: {
+    backgroundColor: '#eff6ff',
+    borderColor: '#2563eb',
+  },
+  chipText: {
     fontSize: 13,
-    fontWeight: '800',
-    color: '#00e5ff',
+    fontWeight: '600',
+    color: '#475569',
   },
-  reviewBtn: {
+  chipTextActive: {
+    color: '#2563eb',
+  },
+  difficultyRow: {
     flexDirection: 'row',
+    gap: 8,
+  },
+  difficultyBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  difficultyBtnActive: {
+    backgroundColor: '#eff6ff',
+    borderColor: '#2563eb',
+  },
+  difficultyBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  difficultyBtnTextActive: {
+    color: '#2563eb',
+  },
+  statsRowInputs: {
+    flexDirection: 'row',
+    marginTop: 4,
+  },
+  numberInputBox: {
+    flexDirection: 'row',
     gap: 4,
   },
-  reviewBtnActive: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
-  },
-  reviewBtnText: {
-    fontSize: 11,
-    color: '#94a3b8',
-    fontWeight: '600',
-  },
-  stepperBar: {
-    backgroundColor: '#111827',
+  numChip: {
+    flex: 1,
     paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 8,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
-  stepPill: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  numChipActive: {
+    backgroundColor: '#eff6ff',
+    borderColor: '#2563eb',
+  },
+  numChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  numChipTextActive: {
+    color: '#2563eb',
+  },
+  generateBtn: {
+    backgroundColor: '#2563eb',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 6,
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginTop: 24,
   },
-  stepPillDefault: {
-    backgroundColor: '#1e293b',
-  },
-  stepPillActive: {
-    backgroundColor: '#1d4ed8',
-    borderWidth: 2,
-    borderColor: '#00e5ff',
-  },
-  stepPillAnswered: {
-    backgroundColor: '#059669',
-  },
-  stepPillMarked: {
-    backgroundColor: '#d97706',
-  },
-  stepPillText: {
-    fontSize: 12,
-    color: '#94a3b8',
-    fontWeight: '700',
-  },
-  quizQuestionScroll: {
-    flex: 1,
-  },
-  qMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 10,
-  },
-  subjectMetaText: {
-    fontSize: 11.5,
-    color: '#94a3b8',
-  },
-  qMainText: {
+  generateBtnText: {
+    color: '#ffffff',
     fontSize: 15,
     fontWeight: '700',
-    color: '#f8fafc',
-    lineHeight: 22,
-    marginBottom: 12,
+    marginLeft: 8,
   },
-  formulaMonospaceBox: {
+  generatingState: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0b1120',
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
-    marginBottom: 14,
   },
-  formulaMonospaceText: {
+  generatingText: {
+    color: '#ffffff',
     fontSize: 13,
-    color: '#00e5ff',
-    fontFamily: 'monospace',
+    fontWeight: '600',
+    marginLeft: 10,
+  },
+  // Taking Quiz Styles
+  takingQuizContainer: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  quizTopBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  timerChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#eff6ff',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  timerChipText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#2563eb',
+    marginLeft: 4,
+  },
+  quizProgressText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#64748b',
+  },
+  questionCard: {
+    marginBottom: 20,
+  },
+  questionPrompt: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0f172a',
+    lineHeight: 24,
+    marginBottom: 16,
   },
   optionsList: {
     gap: 10,
-    marginTop: 6,
   },
-  optionTile: {
+  optionItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#111827',
-    borderRadius: 14,
     padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderRadius: 12,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
   },
-  optionTileSelected: {
-    backgroundColor: 'rgba(29, 78, 216, 0.25)',
-    borderColor: '#38bdf8',
+  optionItemSelected: {
+    backgroundColor: '#eff6ff',
+    borderColor: '#2563eb',
   },
-  optionIndexCircle: {
+  optionLetterBox: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#1e293b',
+    backgroundColor: '#e2e8f0',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: 12,
   },
-  optionIndexCircleSelected: {
-    backgroundColor: '#1d4ed8',
+  optionLetterBoxSelected: {
+    backgroundColor: '#2563eb',
   },
-  optionIndexText: {
+  optionLetterText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#94a3b8',
+    color: '#475569',
   },
-  optionIndexTextSelected: {
+  optionLetterTextSelected: {
     color: '#ffffff',
   },
-  optionTileText: {
+  optionText: {
     flex: 1,
-    fontSize: 13,
-    color: '#cbd5e1',
+    fontSize: 14,
+    color: '#334155',
+    lineHeight: 20,
   },
-  optionTileTextSelected: {
-    color: '#ffffff',
+  optionTextSelected: {
+    color: '#1e3a8a',
     fontWeight: '600',
   },
-  quizBottomBar: {
+  quizNavRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#0b1120',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    gap: 12,
+    marginTop: 10,
   },
-  navBtn: {
+  primaryBtn: {
+    backgroundColor: '#2563eb',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1e293b',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
     borderRadius: 10,
-    gap: 6,
   },
-  navBtnDisabled: {
-    opacity: 0.4,
-  },
-  navBtnText: {
-    fontSize: 13,
+  primaryBtnText: {
     color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '700',
+    marginHorizontal: 4,
+  },
+  secondaryBtn: {
+    backgroundColor: '#eff6ff',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+  },
+  secondaryBtnText: {
+    color: '#2563eb',
+    fontSize: 14,
     fontWeight: '600',
+    marginLeft: 4,
   },
-  navBtnPrimary: {
-    backgroundColor: '#1d4ed8',
-  },
-  navBtnPrimaryText: {
-    fontSize: 13,
-    color: '#ffffff',
-    fontWeight: '700',
-  },
-  navBtnSubmit: {
-    backgroundColor: '#059669',
-  },
-  navBtnSubmitText: {
-    fontSize: 13,
-    color: '#ffffff',
-    fontWeight: '700',
-  },
-  // Scorecard
-  scorecardCard: {
-    backgroundColor: '#111827',
-    borderRadius: 20,
-    padding: 20,
+  // Result View
+  resultCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 24,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: '#e2e8f0',
+  },
+  resultHeader: {
+    alignItems: 'center',
     marginBottom: 20,
   },
-  trophyCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(234, 179, 8, 0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-  },
-  scorecardTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
-  scorecardSub: {
-    fontSize: 12,
-    color: '#94a3b8',
-    marginTop: 2,
-  },
-  scoreStatsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    width: '100%',
-    marginVertical: 16,
-    paddingVertical: 12,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  statBox: {
-    alignItems: 'center',
-  },
-  statNum: {
+  resultTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#10b981',
+    color: '#0f172a',
+    marginTop: 8,
   },
-  statLabel: {
-    fontSize: 11,
-    color: '#94a3b8',
+  resultScoreBadge: {
+    fontSize: 42,
+    fontWeight: '900',
+    color: '#2563eb',
+    marginVertical: 4,
+  },
+  resultScoreText: {
+    fontSize: 15,
+    color: '#64748b',
+    fontWeight: '600',
+  },
+  resultStatsRow: {
+    flexDirection: 'row',
+    width: '100%',
+    justifyContent: 'space-around',
+    paddingVertical: 16,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#f1f5f9',
+    marginBottom: 24,
+  },
+  resultStatBox: {
+    alignItems: 'center',
+  },
+  resultStatVal: {
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  resultStatLabel: {
+    fontSize: 12,
+    color: '#64748b',
     marginTop: 2,
   },
-  retakeBtn: {
-    backgroundColor: '#1d4ed8',
-    paddingVertical: 10,
-    paddingHorizontal: 24,
-    borderRadius: 10,
-  },
-  retakeBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  // Solutions review
-  solutionCard: {
-    backgroundColor: '#111827',
+  // Timer View
+  timerCard: {
+    backgroundColor: '#ffffff',
     borderRadius: 16,
-    padding: 14,
+    padding: 24,
+    alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    marginBottom: 14,
+    borderColor: '#e2e8f0',
   },
-  solutionTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  solutionQNum: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#f8fafc',
-  },
-  statusPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  statusPillGreen: {
-    backgroundColor: 'rgba(16, 185, 129, 0.18)',
-  },
-  statusPillRed: {
-    backgroundColor: 'rgba(239, 68, 68, 0.18)',
-  },
-  statusPillGray: {
-    backgroundColor: '#334155',
-  },
-  statusPillText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#f8fafc',
-  },
-  solutionQText: {
-    fontSize: 13.5,
-    color: '#f8fafc',
-    lineHeight: 19,
-    marginBottom: 8,
-  },
-  formulaBox: {
-    backgroundColor: '#0b1120',
-    padding: 8,
-    borderRadius: 8,
-    marginBottom: 10,
-  },
-  formulaText: {
-    fontSize: 12,
-    color: '#00e5ff',
-    fontFamily: 'monospace',
-  },
-  solutionOptions: {
-    gap: 6,
-    marginBottom: 12,
-  },
-  solOptBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#0f172a',
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  solOptDefault: {
-    borderColor: 'transparent',
-  },
-  solOptCorrect: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    borderColor: '#10b981',
-  },
-  solOptWrong: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
-    borderColor: '#ef4444',
-  },
-  solOptLetter: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#94a3b8',
-    marginRight: 6,
-  },
-  solOptText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#f8fafc',
-  },
-  explanationBox: {
-    backgroundColor: '#0b1120',
-    borderRadius: 10,
-    padding: 12,
-    borderLeftWidth: 3,
-    borderLeftColor: '#38bdf8',
-  },
-  explanationHeader: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#38bdf8',
-    marginBottom: 4,
-  },
-  explanationBody: {
-    fontSize: 12,
-    color: '#cbd5e1',
-    lineHeight: 17,
-  },
-  // PYQ Cards
-  pyqList: {
-    gap: 12,
-  },
-  pyqCard: {
-    backgroundColor: '#111827',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  pyqTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  pyqShiftText: {
-    fontSize: 11.5,
-    color: '#94a3b8',
-  },
-  pyqSubject: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#f8fafc',
-    marginBottom: 2,
-  },
-  pyqMeta: {
-    fontSize: 11.5,
-    color: '#cbd5e1',
-    marginBottom: 12,
-  },
-  pyqActions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  pyqPracticeBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#1d4ed8',
-    paddingVertical: 9,
-    borderRadius: 10,
-  },
-  pyqPracticeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  pyqDownloadBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#1e293b',
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 10,
-    gap: 4,
-  },
-  pyqDownloadText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#00e5ff',
-  },
-  // Focus Timer
-  timerModeSwitch: {
-    flexDirection: 'row',
-    backgroundColor: '#111827',
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  timerModeBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  timerModeBtnActive: {
-    backgroundColor: '#1d4ed8',
-  },
-  timerModeText: {
-    fontSize: 12,
-    color: '#94a3b8',
-    fontWeight: '600',
-  },
-  timerModeTextActive: {
-    color: '#ffffff',
-    fontWeight: '700',
-  },
-  clockCircle: {
-    width: 220,
-    height: 220,
-    borderRadius: 110,
+  pomodoroCircle: {
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: '#eff6ff',
     borderWidth: 4,
-    borderColor: '#00e5ff',
-    backgroundColor: 'rgba(0, 229, 255, 0.04)',
+    borderColor: '#2563eb',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
+    marginVertical: 24,
   },
-  clockDigital: {
-    fontSize: 48,
-    fontWeight: '800',
-    color: '#ffffff',
-    letterSpacing: 2,
+  pomodoroDigits: {
+    fontSize: 44,
+    fontWeight: '900',
+    color: '#1e3a8a',
   },
-  clockStatusText: {
-    fontSize: 12,
-    color: '#38bdf8',
+  pomodoroLabel: {
+    fontSize: 13,
+    color: '#2563eb',
+    fontWeight: '600',
     marginTop: 4,
   },
-  clockControls: {
+  streakIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 20,
-    marginBottom: 28,
-  },
-  resetClockBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#1e293b',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  playClockBtn: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    overflow: 'hidden',
-  },
-  playClockGradient: {
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  streakDotsCard: {
-    backgroundColor: '#111827',
-    borderRadius: 16,
-    padding: 16,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    width: '100%',
-  },
-  streakDotsLabel: {
-    fontSize: 12.5,
-    color: '#cbd5e1',
-    marginBottom: 10,
-  },
-  streakDotsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  streakDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: '#1e293b',
-  },
-  streakDotFilled: {
-    backgroundColor: '#00e5ff',
-  },
-  // Leaderboard
-  podiumContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'flex-end',
+    backgroundColor: '#fff7ed',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
     marginBottom: 24,
-    gap: 12,
   },
-  podiumColumn: {
-    alignItems: 'center',
-    width: 85,
+  streakIndicatorText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#c2410c',
+    marginLeft: 6,
   },
-  podiumAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#1e293b',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  podiumName: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#f8fafc',
-  },
-  podiumPoints: {
-    fontSize: 10.5,
-    color: '#94a3b8',
-    marginBottom: 6,
-  },
-  podiumBlock: {
+  timerControls: {
+    flexDirection: 'row',
     width: '100%',
-    borderTopLeftRadius: 10,
-    borderTopRightRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  podiumRankNum: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#ffffff',
-  },
-  ranksList: {
-    backgroundColor: '#111827',
+  // PYQ View
+  pyqCard: {
+    backgroundColor: '#ffffff',
     borderRadius: 16,
+    padding: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    overflow: 'hidden',
+    borderColor: '#e2e8f0',
   },
-  rankRow: {
+  pyqItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    justifyContent: 'space-between',
+    paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
+    borderBottomColor: '#f1f5f9',
   },
-  rankRowUser: {
-    backgroundColor: 'rgba(0, 229, 255, 0.08)',
-  },
-  rankColNum: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#94a3b8',
-    width: 32,
-  },
-  rankColName: {
-    fontSize: 13,
+  pyqTitle: {
+    fontSize: 15,
     fontWeight: '700',
-    color: '#f8fafc',
+    color: '#0f172a',
   },
-  rankColExam: {
-    fontSize: 11,
-    color: '#94a3b8',
+  pyqSubtitle: {
+    fontSize: 12,
+    color: '#64748b',
     marginTop: 2,
   },
-  rankColScore: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#00e5ff',
-  },
-  // Modal Sheet
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
-    justifyContent: 'flex-end',
-  },
-  modalSheet: {
-    backgroundColor: '#0f172a',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 20,
-    maxHeight: '85%',
+  pyqPracticeBtn: {
+    backgroundColor: '#eff6ff',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: '#bfdbfe',
   },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
-  modalFieldLabel: {
+  pyqPracticeBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#94a3b8',
-    marginBottom: 8,
-    marginTop: 6,
-  },
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 14,
-  },
-  chipItem: {
-    backgroundColor: '#1e293b',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-    marginRight: 6,
-  },
-  chipItemActive: {
-    backgroundColor: '#1d4ed8',
-  },
-  chipText: {
-    fontSize: 11.5,
-    color: '#cbd5e1',
-    fontWeight: '600',
-  },
-  chipTextActive: {
-    color: '#ffffff',
-    fontWeight: '700',
-  },
-  rowSelector: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 14,
-  },
-  diffBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: '#1e293b',
-    alignItems: 'center',
-  },
-  diffBtnActive: {
-    backgroundColor: '#1d4ed8',
-  },
-  diffBtnText: {
-    fontSize: 12,
-    color: '#cbd5e1',
-    fontWeight: '600',
-  },
-  diffBtnTextActive: {
-    color: '#ffffff',
-    fontWeight: '700',
-  },
-  rowTwoCols: {
-    flexDirection: 'row',
-    marginBottom: 18,
-  },
-  stepperInput: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1e293b',
-    borderRadius: 8,
-    padding: 4,
-  },
-  stepperBtn: {
-    padding: 8,
-  },
-  stepperValue: {
-    flex: 1,
-    textAlign: 'center',
-    color: '#ffffff',
-    fontWeight: '700',
-    fontSize: 12.5,
-  },
-  generateModalBtn: {
-    borderRadius: 14,
-    overflow: 'hidden',
-    marginTop: 10,
-    marginBottom: 16,
-  },
-  generateGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 13,
-  },
-  generateBtnText: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
-  modalFieldLabelSub: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#94a3b8',
-    marginBottom: 6,
-  },
-  quickCountRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 14,
-  },
-  quickCountChip: {
-    flex: 1,
-    backgroundColor: '#1e293b',
-    paddingVertical: 9,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  quickCountChipActive: {
-    backgroundColor: '#1d4ed8',
-    borderColor: '#00e5ff',
-  },
-  quickCountText: {
-    fontSize: 11.5,
-    color: '#94a3b8',
-    fontWeight: '700',
-  },
-  quickCountTextActive: {
-    color: '#ffffff',
-    fontWeight: '800',
-  },
-  progressBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 14,
-  },
-  progressBadgeText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#e2e8f0',
+    color: '#2563eb',
   },
 });

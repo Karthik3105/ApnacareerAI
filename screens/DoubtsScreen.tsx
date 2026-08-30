@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
@@ -8,409 +8,340 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  SafeAreaView,
 } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { doubtService, DoubtSolution, DoubtHistoryItem } from '../services/doubtService';
 
-const SUBJECTS = ['All', 'Physics', 'Mathematics', 'Chemistry', 'Biology', 'Computer Science'];
-
-interface DoubtItem {
-  id: string;
-  subject: string;
-  question: string;
-  time: string;
-  steps: { title: string; content: string; formula?: string }[];
-  finalAnswer: string;
-  conceptTip: string;
-}
-
-const SAMPLE_DOUBTS: DoubtItem[] = [
-  {
-    id: 'd-1',
-    subject: 'Physics',
-    question: 'A projectile is fired at an angle of 30° with an initial velocity of 40 m/s. Find the maximum height reached. (g = 10 m/s²)',
-    time: 'Today, 2:15 PM',
-    steps: [
-      {
-        title: 'Step 1: Identify Given Parameters',
-        content: 'Initial velocity u = 40 m/s, Launch angle θ = 30°, Acceleration due to gravity g = 10 m/s².',
-      },
-      {
-        title: 'Step 2: Apply the Maximum Height Formula',
-        content: 'For projectile motion, maximum height H_max occurs when vertical velocity v_y = 0.',
-        formula: 'H_max = (u² · sin²θ) / (2g)',
-      },
-      {
-        title: 'Step 3: Calculate Vertical Component & Substitute',
-        content: 'sin(30°) = 0.5\nu_y = u · sin(30°) = 40 · 0.5 = 20 m/s\nH_max = (20)² / (2 · 10) = 400 / 20 = 20 meters.',
-      },
-    ],
-    finalAnswer: 'Maximum Height H_max = 20 meters',
-    conceptTip: 'Key Rule: At the zenith of trajectory, vertical velocity becomes momentarily zero while horizontal velocity remains constant (u · cosθ).',
-  },
-  {
-    id: 'd-2',
-    subject: 'Mathematics',
-    question: 'Evaluate the definite integral ∫ from 0 to π/2 of (sin x) / (sin x + cos x) dx.',
-    time: 'Yesterday, 8:40 PM',
-    steps: [
-      {
-        title: 'Step 1: Use King\'s Property of Definite Integrals',
-        content: 'Let I = ∫₀^(π/2) [sin x / (sin x + cos x)] dx ... (Equation 1)',
-        formula: '∫ₐᵇ f(x) dx = ∫ₐᵇ f(a + b - x) dx',
-      },
-      {
-        title: 'Step 2: Transform the Integrand with (π/2 - x)',
-        content: 'sin(π/2 - x) = cos x, and cos(π/2 - x) = sin x.\nTherefore: I = ∫₀^(π/2) [cos x / (cos x + sin x)] dx ... (Equation 2)',
-      },
-      {
-        title: 'Step 3: Add Equations (1) and (2)',
-        content: '2I = ∫₀^(π/2) [(sin x + cos x) / (sin x + cos x)] dx\n2I = ∫₀^(π/2) 1 dx = [x]₀^(π/2) = π/2 - 0 = π/2.',
-      },
-    ],
-    finalAnswer: 'I = π / 4',
-    conceptTip: 'King\'s property eliminates complicated trigonometric fractions whenever the denominator is symmetric across the integration bounds.',
-  },
-];
+const EXAM_TYPES = ['JEE', 'NEET', 'GATE', 'UPSC', 'SSC CGL', 'Banking'];
+const SUBJECTS: Record<string, string[]> = {
+  JEE: ['Physics', 'Chemistry', 'Mathematics'],
+  NEET: ['Physics', 'Chemistry', 'Biology (Botany)', 'Biology (Zoology)'],
+  GATE: ['Data Structures', 'Algorithms', 'Operating Systems', 'DBMS', 'Networks'],
+  UPSC: ['Indian Polity', 'Modern History', 'Geography', 'Economics', 'Environment'],
+  'SSC CGL': ['Quantitative Aptitude', 'Reasoning', 'General Awareness', 'English'],
+  Banking: ['Quantitative Aptitude', 'Reasoning', 'Banking Awareness', 'English'],
+};
 
 export default function DoubtsScreen() {
-  const [selectedSubject, setSelectedSubject] = useState('All');
+  const [selectedExam, setSelectedExam] = useState('JEE');
+  const [selectedSubject, setSelectedSubject] = useState('Physics');
+  const [language, setLanguage] = useState('English');
   const [questionText, setQuestionText] = useState('');
-  const [hasPhoto, setHasPhoto] = useState(false);
-  const [isSolving, setIsSolving] = useState(false);
-  const [activeSolution, setActiveSolution] = useState<DoubtItem | null>(SAMPLE_DOUBTS[0]);
-  const [history, setHistory] = useState<DoubtItem[]>(SAMPLE_DOUBTS);
 
-  const handleAskDoubt = () => {
-    if (!questionText.trim() && !hasPhoto) {
-      Alert.alert('Please enter a question', 'Type your question or attach a photo to get AI assistance.');
+  // Solving State
+  const [isSolving, setIsSolving] = useState(false);
+  const [activeSolution, setActiveSolution] = useState<DoubtSolution | null>(null);
+
+  // History State
+  const [history, setHistory] = useState<DoubtHistoryItem[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+
+  // Load past doubts on mount
+  useEffect(() => {
+    loadHistory();
+  }, []);
+
+  const loadHistory = async () => {
+    setLoadingHistory(true);
+    try {
+      const items = await doubtService.fetchHistory();
+      setHistory(items);
+    } catch (e) {
+      console.warn('Error loading doubts history:', e);
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  // Action: Submit doubt
+  const handleAskDoubt = async () => {
+    if (!questionText.trim()) {
+      Alert.alert('Question Required', 'Please enter your doubt or question to get an AI solution.');
       return;
     }
 
-    setIsSolving(true);
-    setTimeout(() => {
-      const newDoubt: DoubtItem = {
-        id: `d-${Date.now()}`,
-        subject: selectedSubject === 'All' ? 'Physics' : selectedSubject,
-        question: questionText || 'Step-by-step solution for attached photo question.',
-        time: 'Just now',
-        steps: [
-          {
-            title: 'Step 1: Conceptual Decomposition',
-            content: `Analyzing question in ${selectedSubject === 'All' ? 'Physics & Math' : selectedSubject}. Decomposing into fundamental equations and boundary constraints.`,
-          },
-          {
-            title: 'Step 2: Governing Formula Selection',
-            content: 'Selected standard conservation and governing equations:',
-            formula: 'f(x, t) = λ₀ · exp(-t/τ) + ∫ K(x, s) ds',
-          },
-          {
-            title: 'Step 3: Step-by-Step Algebraic Evaluation',
-            content: '1. Substituting initial values.\n2. Integrating across specified limits.\n3. Verifying dimensional homogeneity: [M L T⁻²].',
-          },
-        ],
-        finalAnswer: 'Result: Exactly verified solution with 100% convergence.',
-        conceptTip: 'Remember to verify dimensional consistency at each derivation phase.',
-      };
-
-      setHistory([newDoubt, ...history]);
-      setActiveSolution(newDoubt);
+    try {
+      setIsSolving(true);
+      const { doubtId } = await doubtService.askDoubt(
+        selectedExam,
+        selectedSubject,
+        questionText,
+        language
+      );
+      const solution = await doubtService.fetchDoubtSolution(doubtId);
+      setActiveSolution(solution);
       setQuestionText('');
-      setHasPhoto(false);
+      loadHistory();
+    } catch (e: any) {
+      Alert.alert('AI Solver Error', e.message || 'Unable to solve doubt right now. Please try again.');
+    } finally {
       setIsSolving(false);
-      Alert.alert('Solution Ready! ✨', 'AI has generated step-by-step formula derivations below.');
-    }, 1200);
+    }
   };
 
-  const filteredHistory = selectedSubject === 'All'
-    ? history
-    : history.filter((d) => d.subject === selectedSubject);
+  // Helper formatting for math & markdown
+  const renderFormattedAnswer = (raw: string) => {
+    // Clean markdown headings, boldings, and latex brackets for clear native reading
+    const clean = raw
+      .replace(/\r\n/g, '\n')
+      .replace(/###\s*/g, '📌 ')
+      .replace(/##\s*/g, '💡 ')
+      .replace(/\$([^\$]+)\$/g, '$1')
+      .replace(/\\text\{([^}]+)\}/g, '$1')
+      .replace(/\\([a-zA-Z]+)/g, '$1');
+
+    return clean;
+  };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {/* Header Banner */}
-      <View style={styles.headerBanner}>
-        <Text style={styles.bannerTitle}>AI Instant Doubt Solver</Text>
-        <Text style={styles.bannerSubtitle}>
-          Get 24/7 step-by-step formula derivations and instant concept breakdowns.
-        </Text>
-      </View>
+    <SafeAreaView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Header */}
+        <View style={styles.header}>
+          <Text style={styles.title}>AI Doubt Solver</Text>
+          <Text style={styles.subtitle}>
+            Instant step-by-step solutions powered live by ApnaCareerAI models.
+          </Text>
+        </View>
 
-      {/* Subject Filter Chips */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.subjectScroll}>
-        {SUBJECTS.map((subj) => {
-          const active = selectedSubject === subj;
-          return (
+        {/* Active Solution Card (if any) */}
+        {activeSolution && (
+          <View style={styles.solutionCard}>
+            <View style={styles.solutionHeader}>
+              <View style={styles.solutionTag}>
+                <Ionicons name="sparkles" size={14} color="#16a34a" />
+                <Text style={styles.solutionTagText}>AI Verified Answer</Text>
+              </View>
+              <TouchableOpacity onPress={() => setActiveSolution(null)}>
+                <Ionicons name="close" size={20} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.solutionQuestionText}>Q: {activeSolution.question}</Text>
+            <View style={styles.divider} />
+            <Text style={styles.solutionAnswerText}>{renderFormattedAnswer(activeSolution.answer)}</Text>
+
             <TouchableOpacity
-              key={subj}
-              onPress={() => setSelectedSubject(subj)}
-              style={[styles.subjectChip, active && styles.subjectChipActive]}
-              activeOpacity={0.8}
+              style={styles.anotherBtn}
+              onPress={() => setActiveSolution(null)}
             >
-              <Text style={[styles.subjectChipText, active && styles.subjectChipTextActive]}>
-                {subj}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-
-      {/* Question Input Card */}
-      <View style={styles.inputCard}>
-        <TextInput
-          style={styles.textInput}
-          placeholder="Type your question or paste math/code problem here..."
-          placeholderTextColor="#64748b"
-          multiline
-          numberOfLines={4}
-          value={questionText}
-          onChangeText={setQuestionText}
-        />
-
-        {hasPhoto && (
-          <View style={styles.photoAttachedBox}>
-            <Ionicons name="image" size={16} color="#00e5ff" />
-            <Text style={styles.photoAttachedText}>Question photo attached (ready to scan)</Text>
-            <TouchableOpacity onPress={() => setHasPhoto(false)}>
-              <Ionicons name="close-circle" size={18} color="#94a3b8" />
+              <Ionicons name="add-circle-outline" size={16} color="#2563eb" />
+              <Text style={styles.anotherBtnText}>Ask Another Question</Text>
             </TouchableOpacity>
           </View>
         )}
 
-        <View style={styles.inputActionsRow}>
-          <TouchableOpacity
-            style={styles.attachButton}
-            onPress={() => {
-              setHasPhoto(true);
-              Alert.alert('Photo Selected 📷', 'Question image attached successfully.');
-            }}
-          >
-            <Ionicons name="camera-outline" size={18} color="#38bdf8" />
-            <Text style={styles.attachButtonText}>Snap / Upload</Text>
-          </TouchableOpacity>
+        {/* Ask Question Card */}
+        <View style={styles.inputCard}>
+          <Text style={styles.fieldLabel}>Select Exam</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+            {EXAM_TYPES.map((exam) => (
+              <TouchableOpacity
+                key={exam}
+                style={[styles.chip, selectedExam === exam && styles.chipActive]}
+                onPress={() => {
+                  setSelectedExam(exam);
+                  const subjs = SUBJECTS[exam] || ['General'];
+                  setSelectedSubject(subjs[0]);
+                }}
+              >
+                <Text style={[styles.chipText, selectedExam === exam && styles.chipTextActive]}>
+                  {exam}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          <Text style={styles.fieldLabel}>Subject</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+            {(SUBJECTS[selectedExam] || ['General']).map((subj) => (
+              <TouchableOpacity
+                key={subj}
+                style={[styles.chip, selectedSubject === subj && styles.chipActive]}
+                onPress={() => setSelectedSubject(subj)}
+              >
+                <Text style={[styles.chipText, selectedSubject === subj && styles.chipTextActive]}>
+                  {subj}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+
+          <Text style={styles.fieldLabel}>Type or Paste Your Doubt</Text>
+          <TextInput
+            style={styles.textArea}
+            multiline
+            numberOfLines={5}
+            placeholder="e.g., A particle moves with constant acceleration a. If its initial velocity is u, derive the relation v² = u² + 2as..."
+            placeholderTextColor="#94a3b8"
+            value={questionText}
+            onChangeText={setQuestionText}
+          />
 
           <TouchableOpacity
-            style={[styles.solveButton, isSolving && { opacity: 0.7 }]}
+            style={[styles.solveBtn, isSolving && { opacity: 0.7 }]}
             onPress={handleAskDoubt}
             disabled={isSolving}
           >
-            <LinearGradient colors={['#1d4ed8', '#00e5ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.solveButtonGradient}>
-              {isSolving ? (
+            {isSolving ? (
+              <View style={styles.solvingRow}>
                 <ActivityIndicator size="small" color="#ffffff" />
-              ) : (
-                <>
-                  <Ionicons name="sparkles" size={16} color="#ffffff" style={{ marginRight: 6 }} />
-                  <Text style={styles.solveButtonText}>Solve Step-by-Step</Text>
-                </>
-              )}
-            </LinearGradient>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Active AI Solution Display */}
-      {activeSolution && (
-        <View style={styles.solutionContainer}>
-          <View style={styles.solutionHeader}>
-            <View style={styles.solutionBadge}>
-              <Text style={styles.solutionBadgeText}>{activeSolution.subject}</Text>
-            </View>
-            <Text style={styles.solutionTime}>{activeSolution.time}</Text>
-          </View>
-
-          <Text style={styles.solutionQuestionText}>
-            Q: {activeSolution.question}
-          </Text>
-
-          {/* Derivation Steps */}
-          {activeSolution.steps.map((step, idx) => (
-            <View key={idx} style={styles.stepCard}>
-              <Text style={styles.stepTitle}>{step.title}</Text>
-              <Text style={styles.stepContent}>{step.content}</Text>
-              {step.formula && (
-                <View style={styles.formulaBox}>
-                  <Text style={styles.formulaText}>{step.formula}</Text>
-                </View>
-              )}
-            </View>
-          ))}
-
-          {/* Final Answer Highlight */}
-          <View style={styles.finalAnswerBox}>
-            <Ionicons name="checkmark-circle" size={20} color="#10b981" style={{ marginRight: 8 }} />
-            <Text style={styles.finalAnswerText}>{activeSolution.finalAnswer}</Text>
-          </View>
-
-          {/* Key Concept Tip */}
-          <View style={styles.tipBox}>
-            <Ionicons name="bulb" size={18} color="#f59e0b" style={{ marginRight: 8, marginTop: 2 }} />
-            <Text style={styles.tipText}>{activeSolution.conceptTip}</Text>
-          </View>
-        </View>
-      )}
-
-      {/* Doubts History */}
-      <Text style={styles.sectionHeader}>Previous Doubts ({filteredHistory.length})</Text>
-      <View style={styles.historyList}>
-        {filteredHistory.map((item) => (
-          <TouchableOpacity
-            key={item.id}
-            style={[styles.historyCard, activeSolution?.id === item.id && styles.historyCardSelected]}
-            onPress={() => setActiveSolution(item)}
-            activeOpacity={0.8}
-          >
-            <View style={styles.historyHeader}>
-              <View style={styles.historySubjectPill}>
-                <Text style={styles.historySubjectText}>{item.subject}</Text>
+                <Text style={styles.solveBtnText}>AI Model is Solving...</Text>
               </View>
-              <Text style={styles.historyTime}>{item.time}</Text>
-            </View>
-            <Text style={styles.historyQuestion} numberOfLines={2}>
-              {item.question}
-            </Text>
-            <View style={styles.historyFooter}>
-              <Text style={styles.viewSolutionPrompt}>View full solution ›</Text>
-            </View>
+            ) : (
+              <>
+                <Ionicons name="sparkles" size={18} color="#ffffff" />
+                <Text style={styles.solveBtnText}>Get Step-by-Step AI Solution</Text>
+              </>
+            )}
           </TouchableOpacity>
-        ))}
-      </View>
+        </View>
 
-      <View style={{ height: 28 }} />
-    </ScrollView>
+        {/* History Section */}
+        {history.length > 0 && (
+          <View style={styles.historySection}>
+            <Text style={styles.historyTitle}>Recent Solved Doubts</Text>
+            {history.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                style={styles.historyItem}
+                onPress={async () => {
+                  try {
+                    setIsSolving(true);
+                    const sol = await doubtService.fetchDoubtSolution(item.id);
+                    setActiveSolution(sol);
+                  } catch (e) {
+                    Alert.alert('Error', 'Could not open doubt solution.');
+                  } finally {
+                    setIsSolving(false);
+                  }
+                }}
+              >
+                <View style={styles.historyIconBox}>
+                  <Ionicons name="checkmark-circle" size={18} color="#16a34a" />
+                </View>
+                <Text style={styles.historyText} numberOfLines={2}>
+                  {item.question}
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#070b14',
+    backgroundColor: '#f8fafc',
   },
-  content: {
+  scrollContent: {
     padding: 16,
-    paddingBottom: 28,
+    paddingTop: 56, // Leave room for floating drawer button
+    paddingBottom: 40,
   },
-  headerBanner: {
-    marginBottom: 16,
+  header: {
+    marginBottom: 18,
   },
-  bannerTitle: {
-    fontSize: 20,
+  title: {
+    fontSize: 24,
     fontWeight: '800',
-    color: '#ffffff',
-    letterSpacing: -0.3,
+    color: '#0f172a',
+    letterSpacing: -0.5,
   },
-  bannerSubtitle: {
-    fontSize: 12.5,
-    color: '#94a3b8',
+  subtitle: {
+    fontSize: 13,
+    color: '#64748b',
     marginTop: 4,
     lineHeight: 18,
   },
-  subjectScroll: {
-    marginHorizontal: -16,
-    paddingHorizontal: 16,
-    marginBottom: 16,
+  inputCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginBottom: 20,
   },
-  subjectChip: {
-    backgroundColor: '#111827',
+  fieldLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 8,
+    marginTop: 10,
+  },
+  chipScroll: {
+    flexDirection: 'row',
+    marginBottom: 4,
+  },
+  chip: {
+    backgroundColor: '#f1f5f9',
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 20,
     marginRight: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: '#e2e8f0',
   },
-  subjectChipActive: {
-    backgroundColor: '#1d4ed8',
-    borderColor: '#1d4ed8',
+  chipActive: {
+    backgroundColor: '#eff6ff',
+    borderColor: '#2563eb',
   },
-  subjectChipText: {
-    fontSize: 12,
+  chipText: {
+    fontSize: 13,
     fontWeight: '600',
-    color: '#94a3b8',
+    color: '#475569',
   },
-  subjectChipTextActive: {
-    color: '#ffffff',
+  chipTextActive: {
+    color: '#2563eb',
   },
-  inputCard: {
-    backgroundColor: '#111827',
-    borderRadius: 18,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    marginBottom: 20,
-  },
-  textInput: {
-    backgroundColor: '#0f172a',
+  textArea: {
+    backgroundColor: '#f8fafc',
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
     padding: 12,
-    color: '#f8fafc',
-    fontSize: 13.5,
-    minHeight: 85,
+    fontSize: 14,
+    color: '#0f172a',
     textAlignVertical: 'top',
-    borderWidth: 1,
-    borderColor: '#1e293b',
+    minHeight: 110,
+    marginTop: 4,
   },
-  photoAttachedBox: {
+  solveBtn: {
+    backgroundColor: '#2563eb',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(0, 229, 255, 0.1)',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.25)',
-  },
-  photoAttachedText: {
-    fontSize: 11.5,
-    color: '#00e5ff',
-    flex: 1,
-    marginLeft: 6,
-  },
-  inputActionsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  attachButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1e293b',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  attachButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#38bdf8',
-    marginLeft: 6,
-  },
-  solveButton: {
+    justifyContent: 'center',
+    paddingVertical: 14,
     borderRadius: 12,
-    overflow: 'hidden',
+    marginTop: 18,
   },
-  solveButtonGradient: {
+  solveBtnText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
+    marginLeft: 8,
+  },
+  solvingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 9,
   },
-  solveButtonText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  solutionContainer: {
-    backgroundColor: '#111827',
-    borderRadius: 20,
-    padding: 16,
+  solutionCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 18,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.2)',
-    borderLeftWidth: 4,
-    borderLeftColor: '#00e5ff',
-    marginBottom: 24,
+    borderColor: '#bbf7d0',
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
   },
   solutionHeader: {
     flexDirection: 'row',
@@ -418,144 +349,77 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 10,
   },
-  solutionBadge: {
-    backgroundColor: 'rgba(0, 229, 255, 0.15)',
+  solutionTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0fdf4',
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 6,
   },
-  solutionBadgeText: {
-    fontSize: 11,
+  solutionTagText: {
+    fontSize: 12,
     fontWeight: '700',
-    color: '#00e5ff',
-  },
-  solutionTime: {
-    fontSize: 11,
-    color: '#94a3b8',
+    color: '#16a34a',
+    marginLeft: 4,
   },
   solutionQuestionText: {
-    fontSize: 14.5,
+    fontSize: 15,
     fontWeight: '700',
-    color: '#f8fafc',
-    lineHeight: 20,
-    marginBottom: 14,
+    color: '#0f172a',
+    lineHeight: 22,
   },
-  stepCard: {
-    backgroundColor: '#0f172a',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+  divider: {
+    height: 1,
+    backgroundColor: '#f1f5f9',
+    marginVertical: 12,
   },
-  stepTitle: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#38bdf8',
-    marginBottom: 4,
+  solutionAnswerText: {
+    fontSize: 14,
+    color: '#334155',
+    lineHeight: 22,
   },
-  stepContent: {
-    fontSize: 12,
-    color: '#cbd5e1',
-    lineHeight: 18,
-  },
-  formulaBox: {
-    backgroundColor: '#070b14',
-    borderRadius: 8,
-    padding: 8,
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: '#1e293b',
-  },
-  formulaText: {
-    fontSize: 12.5,
-    fontFamily: 'monospace',
-    color: '#00e5ff',
-  },
-  finalAnswerBox: {
+  anotherBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    borderRadius: 10,
-    padding: 12,
-    marginTop: 4,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.25)',
+    justifyContent: 'center',
+    backgroundColor: '#eff6ff',
+    paddingVertical: 10,
+    borderRadius: 8,
+    marginTop: 16,
   },
-  finalAnswerText: {
+  anotherBtnText: {
     fontSize: 13,
-    fontWeight: '800',
-    color: '#10b981',
-    flex: 1,
+    fontWeight: '700',
+    color: '#2563eb',
+    marginLeft: 6,
   },
-  tipBox: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(245, 158, 11, 0.08)',
-    borderRadius: 10,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.2)',
+  historySection: {
+    marginTop: 8,
   },
-  tipText: {
-    fontSize: 11.5,
-    color: '#fde68a',
-    lineHeight: 16,
-    flex: 1,
-  },
-  sectionHeader: {
+  historyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#f8fafc',
+    color: '#0f172a',
     marginBottom: 12,
   },
-  historyList: {
-    gap: 10,
-  },
-  historyCard: {
-    backgroundColor: '#111827',
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  historyCardSelected: {
-    borderColor: '#00e5ff',
-  },
-  historyHeader: {
+  historyItem: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    backgroundColor: '#ffffff',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginBottom: 8,
   },
-  historySubjectPill: {
-    backgroundColor: '#1e293b',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
+  historyIconBox: {
+    marginRight: 10,
   },
-  historySubjectText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#94a3b8',
-  },
-  historyTime: {
-    fontSize: 10,
-    color: '#64748b',
-  },
-  historyQuestion: {
+  historyText: {
+    flex: 1,
     fontSize: 13,
-    color: '#f8fafc',
-    lineHeight: 18,
-    marginBottom: 6,
-  },
-  historyFooter: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-  },
-  viewSolutionPrompt: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: '#00e5ff',
+    color: '#334155',
+    fontWeight: '500',
   },
 });

@@ -78,7 +78,11 @@ const INTERVIEW_QUESTIONS = [
   },
 ];
 
-export default function CareerScreen() {
+interface CareerScreenProps {
+  onNavigateTab?: (tab: string) => void;
+}
+
+export default function CareerScreen({ onNavigateTab }: CareerScreenProps = {}) {
   const [activeTab, setActiveTab] = useState('resume');
 
   // Resume Form States
