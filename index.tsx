@@ -25,6 +25,8 @@ import ProfileScreen from './screens/ProfileScreen';
 import StreakScreen from './screens/StreakScreen';
 import NotesScreen from './screens/NotesScreen';
 import AnalyticsScreen from './screens/AnalyticsScreen';
+import RoomsScreen from './screens/RoomsScreen';
+import PyqScreen from './screens/PyqScreen';
 import { apiClient, UserProfile } from './services/apiClient';
 
 const Drawer = createDrawerNavigator();
@@ -47,11 +49,12 @@ const DRAWER_ITEMS: DrawerRouteItem[] = [
   { id: 'dashboard', name: 'Dashboard', icon: 'home-outline' },
   { id: 'doubts', name: 'Ask Doubt (AI Solver)', icon: 'chatbubble-outline' },
   { id: 'quiz', name: 'AI Quizzes', icon: 'sparkles-outline' },
+  { id: 'rooms', name: 'Peer Study Rooms & Battles', icon: 'people-outline' },
+  { id: 'pyq', name: 'Official PYQ Repository', icon: 'library-outline' },
   { id: 'streak', name: 'My Streak & Rewards', icon: 'flame-outline' },
   { id: 'notes', name: 'Notes & Bookmarks', icon: 'bookmark-outline' },
   { id: 'analytics', name: 'Progress Analytics', icon: 'bar-chart-outline' },
   { id: 'leaderboard', name: 'All India Leaderboard', icon: 'trophy-outline' },
-  { id: 'pyq', name: 'PYQ Repository', icon: 'library-outline' },
   { id: 'timer', name: 'Focus Timer', icon: 'timer-outline' },
   { id: 'resume', name: 'Resume Builder', icon: 'document-text-outline' },
   { id: 'jobs', name: 'Job Search', icon: 'briefcase-outline' },
@@ -174,11 +177,12 @@ function MainContent(props: any) {
         {currentRoute.id === 'dashboard' && <HomeScreen onNavigateTab={handleNavigate} userName={user.name} isPremium={user.isPremium} />}
         {currentRoute.id === 'doubts' && <DoubtsScreen />}
         {currentRoute.id === 'quiz' && <StudyScreen />}
+        {currentRoute.id === 'rooms' && <RoomsScreen onNavigateTab={handleNavigate} />}
+        {currentRoute.id === 'pyq' && <PyqScreen />}
         {currentRoute.id === 'streak' && <StreakScreen onNavigateTab={handleNavigate} />}
         {currentRoute.id === 'notes' && <NotesScreen />}
         {currentRoute.id === 'analytics' && <AnalyticsScreen onNavigateTab={handleNavigate} />}
         {currentRoute.id === 'leaderboard' && <LeaderboardScreen />}
-        {currentRoute.id === 'pyq' && <StudyScreen />}
         {currentRoute.id === 'timer' && <StudyScreen />}
         {currentRoute.id === 'resume' && <CareerScreen onNavigateTab={handleNavigate} />}
         {currentRoute.id === 'jobs' && <JobsScreen />}

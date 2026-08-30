@@ -167,14 +167,14 @@ export default function HomeScreen({
           {/* Card 3: Peer Study Rooms */}
           <TouchableOpacity
             style={styles.heroHighlightCard}
-            onPress={() => onNavigateTab('timer')}
+            onPress={() => onNavigateTab('rooms')}
             activeOpacity={0.85}
           >
             <View style={styles.heroCardTop}>
-              <Text style={styles.heroHighlightTitle}>Focus Room</Text>
-              <Ionicons name="timer-outline" size={22} color="#a855f7" />
+              <Text style={styles.heroHighlightTitle}>Study Rooms</Text>
+              <Ionicons name="people-outline" size={22} color="#a855f7" />
             </View>
-            <Text style={styles.heroHighlightBigVal}>25 min</Text>
+            <Text style={styles.heroHighlightBigVal}>Battle</Text>
             <Text style={styles.heroHighlightSub}>Study with peers</Text>
           </TouchableOpacity>
         </View>
@@ -328,10 +328,22 @@ export default function HomeScreen({
           <TouchableOpacity
             style={styles.actionCard}
             activeOpacity={0.8}
-            onPress={() => onNavigateTab('notes')}
+            onPress={() => onNavigateTab('rooms')}
           >
             <LinearGradient colors={['rgba(168, 85, 247, 0.2)', 'rgba(168, 85, 247, 0.05)']} style={styles.actionIconBox}>
-              <Ionicons name="bookmark" size={24} color="#a855f7" />
+              <Ionicons name="people" size={24} color="#a855f7" />
+            </LinearGradient>
+            <Text style={styles.actionTitle}>Study Rooms</Text>
+            <Text style={styles.actionSubtitle}>Peer quiz battles</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            activeOpacity={0.8}
+            onPress={() => onNavigateTab('notes')}
+          >
+            <LinearGradient colors={['rgba(20, 184, 166, 0.2)', 'rgba(20, 184, 166, 0.05)']} style={styles.actionIconBox}>
+              <Ionicons name="bookmark" size={24} color="#14b8a6" />
             </LinearGradient>
             <Text style={styles.actionTitle}>My Notes</Text>
             <Text style={styles.actionSubtitle}>Formulas & tips</Text>
