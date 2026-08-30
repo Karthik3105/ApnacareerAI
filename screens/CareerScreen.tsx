@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import ScreenBackground from '../components/ScreenBackground';
 
 const CAREER_TABS = [
   { id: 'resume', label: 'Resume Builder', icon: 'document-text-outline' },
@@ -115,7 +116,8 @@ export default function CareerScreen({ onNavigateTab }: CareerScreenProps = {}) 
   );
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScreenBackground style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       {/* Top Segment Switcher */}
       <View style={styles.segmentBar}>
         {CAREER_TABS.map((tab) => {
@@ -363,7 +365,8 @@ export default function CareerScreen({ onNavigateTab }: CareerScreenProps = {}) 
       )}
 
       <View style={{ height: 32 }} />
-    </ScrollView>
+      </ScrollView>
+    </ScreenBackground>
   );
 }
 

@@ -4,12 +4,13 @@ import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
-  ActivityIndicator,
   RefreshControl,
-  SafeAreaView,
+  ActivityIndicator,
+  TouchableOpacity,
+  Dimensions,
 } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
+import ScreenBackground from '../components/ScreenBackground';
 import { engagementService, LeaderboardEntry } from '../services/engagementService';
 
 export default function LeaderboardScreen() {
@@ -52,10 +53,10 @@ export default function LeaderboardScreen() {
   const remaining = leaderboard.slice(3);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScreenBackground style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563eb']} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#00e5ff']} />}
       >
         {/* Header */}
         <View style={styles.header}>
@@ -144,18 +145,17 @@ export default function LeaderboardScreen() {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
   },
   scrollContent: {
     padding: 16,
-    paddingTop: 56, // Leave room for floating drawer button
+    paddingTop: 64, // Leave room for floating drawer button
     paddingBottom: 40,
   },
   header: {
@@ -164,12 +164,12 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#0f172a',
+    color: '#ffffff',
     letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 13,
-    color: '#64748b',
+    color: '#94a3b8',
     marginTop: 4,
   },
   centerBox: {
@@ -179,17 +179,18 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 12,
-    color: '#64748b',
+    color: '#94a3b8',
     fontSize: 14,
   },
   emptyText: {
     marginTop: 12,
     color: '#94a3b8',
-    fontSize: 14,
+    fontSize: 15,
+    fontWeight: '600',
   },
   refreshBtn: {
     marginTop: 16,
-    backgroundColor: '#2563eb',
+    backgroundColor: '#1d4ed8',
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 8,
@@ -207,17 +208,17 @@ const styles = StyleSheet.create({
   },
   podiumCard: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
     borderRadius: 14,
     padding: 12,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
+    shadowOpacity: 0.3,
     shadowRadius: 6,
-    elevation: 2,
+    elevation: 3,
   },
   podiumCardFirst: {
     borderColor: '#f59e0b',
@@ -236,19 +237,19 @@ const styles = StyleSheet.create({
   podiumRank: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#64748b',
+    color: '#94a3b8',
   },
   podiumName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0f172a',
+    color: '#ffffff',
     marginTop: 2,
     textAlign: 'center',
   },
   streakBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff7ed',
+    backgroundColor: 'rgba(234, 88, 12, 0.2)',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 8,
@@ -256,35 +257,35 @@ const styles = StyleSheet.create({
   },
   streakText: {
     fontSize: 11,
-    color: '#c2410c',
+    color: '#fb923c',
     fontWeight: '600',
     marginLeft: 2,
   },
   pointsText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#2563eb',
+    color: '#00e5ff',
     marginTop: 4,
   },
   tableCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     overflow: 'hidden',
   },
   tableHeader: {
     flexDirection: 'row',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#1e293b',
     paddingVertical: 10,
     paddingHorizontal: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
   th: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#475569',
+    color: '#94a3b8',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -294,7 +295,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
   },
   td: {
     justifyContent: 'center',
@@ -303,19 +304,19 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#1e293b',
     alignItems: 'center',
     justifyContent: 'center',
   },
   rankNumber: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: '#cbd5e1',
   },
   studentName: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#0f172a',
+    color: '#f8fafc',
   },
   badgeLabel: {
     fontSize: 10,
@@ -328,12 +329,12 @@ const styles = StyleSheet.create({
   },
   streakCount: {
     fontSize: 12,
-    color: '#475569',
+    color: '#cbd5e1',
     marginLeft: 3,
   },
   rowPoints: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#2563eb',
+    color: '#00e5ff',
   },
 });

@@ -11,6 +11,7 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import ScreenBackground from '../components/ScreenBackground';
 import { doubtService, DoubtSolution, DoubtHistoryItem } from '../services/doubtService';
 
 const EXAM_TYPES = ['JEE', 'NEET', 'GATE', 'UPSC', 'SSC CGL', 'Banking'];
@@ -99,7 +100,7 @@ export default function DoubtsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScreenBackground style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Header */}
         <View style={styles.header}>
@@ -234,18 +235,17 @@ export default function DoubtsScreen() {
           </View>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
   },
   scrollContent: {
     padding: 16,
-    paddingTop: 56, // Leave room for floating drawer button
+    paddingTop: 64, // Leave room for floating drawer button
     paddingBottom: 40,
   },
   header: {
@@ -254,27 +254,27 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#0f172a',
+    color: '#ffffff',
     letterSpacing: -0.5,
   },
   subtitle: {
     fontSize: 13,
-    color: '#64748b',
+    color: '#94a3b8',
     marginTop: 4,
     lineHeight: 18,
   },
   inputCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
     borderRadius: 16,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     marginBottom: 20,
   },
   fieldLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#334155',
+    color: '#cbd5e1',
     marginBottom: 8,
     marginTop: 10,
   },
@@ -283,40 +283,41 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   chip: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#1e293b',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
     marginRight: 8,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   chipActive: {
-    backgroundColor: '#eff6ff',
-    borderColor: '#2563eb',
+    backgroundColor: 'rgba(37, 99, 235, 0.3)',
+    borderColor: '#00e5ff',
   },
   chipText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#475569',
+    color: '#94a3b8',
   },
   chipTextActive: {
-    color: '#2563eb',
+    color: '#00e5ff',
+    fontWeight: '700',
   },
   textArea: {
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#0a0f1d',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.12)',
     padding: 12,
     fontSize: 14,
-    color: '#0f172a',
+    color: '#ffffff',
     textAlignVertical: 'top',
     minHeight: 110,
     marginTop: 4,
   },
   solveBtn: {
-    backgroundColor: '#2563eb',
+    backgroundColor: '#1d4ed8',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -335,17 +336,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   solutionCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: 'rgba(17, 24, 39, 0.9)',
     borderRadius: 16,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#bbf7d0',
+    borderColor: 'rgba(0, 229, 255, 0.3)',
     marginBottom: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
+    shadowOpacity: 0.3,
     shadowRadius: 6,
-    elevation: 2,
+    elevation: 3,
   },
   solutionHeader: {
     flexDirection: 'row',
@@ -356,46 +357,50 @@ const styles = StyleSheet.create({
   solutionTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f0fdf4',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.3)',
   },
   solutionTagText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#16a34a',
+    color: '#34d399',
     marginLeft: 4,
   },
   solutionQuestionText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0f172a',
+    color: '#ffffff',
     lineHeight: 22,
   },
   divider: {
     height: 1,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     marginVertical: 12,
   },
   solutionAnswerText: {
     fontSize: 14,
-    color: '#334155',
+    color: '#cbd5e1',
     lineHeight: 22,
   },
   anotherBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#eff6ff',
+    backgroundColor: 'rgba(37, 99, 235, 0.2)',
     paddingVertical: 10,
     borderRadius: 8,
     marginTop: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 229, 255, 0.2)',
   },
   anotherBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#2563eb',
+    color: '#00e5ff',
     marginLeft: 6,
   },
   historySection: {
@@ -404,17 +409,17 @@ const styles = StyleSheet.create({
   historyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#0f172a',
+    color: '#ffffff',
     marginBottom: 12,
   },
   historyItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     marginBottom: 8,
   },
   historyIconBox: {
@@ -423,7 +428,7 @@ const styles = StyleSheet.create({
   historyText: {
     flex: 1,
     fontSize: 13,
-    color: '#334155',
+    color: '#cbd5e1',
     fontWeight: '500',
   },
 });

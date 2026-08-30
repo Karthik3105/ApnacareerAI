@@ -2,13 +2,18 @@ import React from 'react';
 import { StyleSheet, View, Text, ScrollView, TextInput, TouchableOpacity } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import ScreenBackground from '../components/ScreenBackground';
 
-export default function JobsScreen() {
+interface JobsScreenProps {
+  onNavigateTab?: (tab: string) => void;
+}
+
+export default function JobsScreen({ onNavigateTab }: JobsScreenProps = {}) {
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      
-      <Text style={styles.title}>Real-Time Job Finder</Text>
-      <Text style={styles.subtitle}>Live jobs from Naukri, LinkedIn, Internshala.</Text>
+    <ScreenBackground style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.title}>Real-Time Job Finder</Text>
+        <Text style={styles.subtitle}>Live jobs from Naukri, LinkedIn, Internshala.</Text>
 
       {/* Search Bar */}
       <View style={styles.searchContainer}>
@@ -114,17 +119,18 @@ export default function JobsScreen() {
         </View>
       </View>
 
-    </ScrollView>
+      </ScrollView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#111322',
   },
   content: {
-    padding: 20,
+    padding: 16,
+    paddingTop: 64, // Leave room for floating drawer button
     paddingBottom: 50,
   },
   title: {

@@ -119,7 +119,7 @@ function CustomDrawerContent(props: any) {
 
 // Main Native Container Screen
 function MainContent(props: any) {
-  const { currentRoute, setCurrentRoute, user } = props;
+  const { currentRoute, setCurrentRoute, user, navigation } = props;
   const insets = useSafeAreaInsets();
 
   const handleNavigate = (routeId: string) => {
@@ -131,70 +131,50 @@ function MainContent(props: any) {
     }
   };
 
-  const isHome = currentRoute.id === 'dashboard';
-
-  // Render the native screen corresponding to the selected route
-  const renderScreen = () => {
-    switch (currentRoute.id) {
-      case 'dashboard':
-        return (
-          <HomeScreen
-            onNavigateTab={handleNavigate}
-            userName={user.name}
-            isPremium={user.isPremium}
-          />
-        );
-      case 'doubts':
-        return <DoubtsScreen />;
-      case 'quiz':
-      case 'pyq':
-      case 'timer':
-        return <StudyScreen />;
-      case 'leaderboard':
-        return <LeaderboardScreen />;
-      case 'resume':
-        return <CareerScreen onNavigateTab={handleNavigate} />;
-      case 'jobs':
-        return <JobsScreen />;
-      case 'account':
-        return <ProfileScreen onNavigateTab={handleNavigate} />;
-      default:
-        return (
-          <HomeScreen
-            onNavigateTab={handleNavigate}
-            userName={user.name}
-            isPremium={user.isPremium}
-          />
-        );
-    }
+  const handleBackToHome = () => {
+    setCurrentRoute(DRAWER_ITEMS[0]);
   };
+
+  const isHome = currentRoute.id === 'dashboard';
 
   return (
     <View style={styles.mainContainer}>
-      {/* Floating Menu Button (Top Left) - No toolbar across screen */}
-      <View style={[styles.floatingGroup, { top: Math.max(insets.top + 8, 16) }]}>
+      {/* Floating Menu Button (Top-Left) */}
+      <View style={[styles.floatingGroup, { top: insets.top + 8 }]}>
         <TouchableOpacity
           style={styles.floatingButton}
-          onPress={() => props.navigation.openDrawer()}
-          activeOpacity={0.8}
+          onPress={() => navigation.openDrawer()}
+          activeOpacity={0.85}
+          accessibilityLabel="Open Menu"
         >
-          <Ionicons name="menu" size={22} color="#ffffff" />
+          <Ionicons name="menu" size={22} color="#00e5ff" />
         </TouchableOpacity>
 
-        {/* Back to Home button when browsing other screens */}
+        {/* Floating Back Button when inside a deep route */}
         {!isHome && (
           <TouchableOpacity
             style={[styles.floatingButton, styles.floatingBackButton]}
-            onPress={() => handleNavigate('dashboard')}
-            activeOpacity={0.8}
+            onPress={handleBackToHome}
+            activeOpacity={0.85}
+            accessibilityLabel="Back to Dashboard"
           >
-            <Ionicons name="arrow-back" size={20} color="#2563eb" />
+            <Ionicons name="arrow-back" size={20} color="#ffffff" />
           </TouchableOpacity>
         )}
       </View>
 
-      {/* Screen View */}
-      <View style={styles.screenWrapper}>{renderScreen()}</View>
+      {/* Screen Router */}
+      <View style={styles.screenWrapper}>
+        {currentRoute.id === 'dashboard' && <HomeScreen onNavigateTab={handleNavigate} userName={user.name} isPremium={user.isPremium} />}
+        {currentRoute.id === 'doubts' && <DoubtsScreen />}
+        {currentRoute.id === 'quiz' && <StudyScreen />}
+        {currentRoute.id === 'pyq' && <StudyScreen />}
+        {currentRoute.id === 'timer' && <StudyScreen />}
+        {currentRoute.id === 'leaderboard' && <LeaderboardScreen />}
+        {currentRoute.id === 'resume' && <CareerScreen onNavigateTab={handleNavigate} />}
+        {currentRoute.id === 'jobs' && <JobsScreen />}
+        {currentRoute.id === 'account' && <ProfileScreen onNavigateTab={handleNavigate} />}
+      </View>
     </View>
   );
 }
@@ -214,14 +194,14 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <NavigationContainer theme={AppTheme}>
-        <StatusBar style="dark" backgroundColor="#f8fafc" />
+        <StatusBar style="light" backgroundColor="#070b14" />
         <Drawer.Navigator
           screenOptions={{
             headerShown: false,
             drawerType: 'front',
             drawerStyle: {
               width: 290,
-              backgroundColor: '#ffffff',
+              backgroundColor: '#0b1120',
             },
           }}
           drawerContent={(props) => (
@@ -254,7 +234,7 @@ registerRootComponent(App);
 const styles = StyleSheet.create({
   mainContainer: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#070b14',
   },
   screenWrapper: {
     flex: 1,
@@ -274,19 +254,21 @@ const styles = StyleSheet.create({
     backgroundColor: '#0f172a',
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.35,
     shadowRadius: 6,
     elevation: 6,
   },
   floatingBackButton: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#1e293b',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.15)',
   },
   drawerScrollView: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#0b1120',
   },
   drawerHeader: {
     flexDirection: 'row',
@@ -298,16 +280,16 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#eff6ff',
+    backgroundColor: 'rgba(37, 99, 235, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: '#2563eb',
+    borderColor: '#00e5ff',
   },
   drawerAvatarLetter: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#2563eb',
+    color: '#00e5ff',
   },
   drawerHeaderInfo: {
     flex: 1,
@@ -316,33 +298,35 @@ const styles = StyleSheet.create({
   drawerName: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0f172a',
+    color: '#ffffff',
   },
   drawerBadgeRow: {
     flexDirection: 'row',
     marginTop: 3,
   },
   planBadge: {
-    backgroundColor: '#eff6ff',
-    paddingHorizontal: 6,
+    backgroundColor: 'rgba(37, 99, 235, 0.25)',
+    paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 229, 255, 0.4)',
   },
   planBadgeText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#2563eb',
+    color: '#00e5ff',
   },
   drawerDivider: {
     height: 1,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     marginVertical: 10,
     marginHorizontal: 16,
   },
   drawerSectionLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#94a3b8',
+    color: '#64748b',
     letterSpacing: 0.5,
     paddingHorizontal: 16,
     marginVertical: 6,
@@ -357,27 +341,29 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   drawerItemActive: {
-    backgroundColor: '#eff6ff',
+    backgroundColor: 'rgba(37, 99, 235, 0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 229, 255, 0.3)',
   },
   drawerIconBox: {
     width: 32,
     height: 32,
     borderRadius: 8,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#111827',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
   },
   drawerIconBoxActive: {
-    backgroundColor: '#dbeafe',
+    backgroundColor: '#1d4ed8',
   },
   drawerItemText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#334155',
+    color: '#94a3b8',
   },
   drawerItemTextActive: {
-    color: '#2563eb',
+    color: '#00e5ff',
     fontWeight: '700',
   },
   drawerFooter: {
@@ -386,6 +372,6 @@ const styles = StyleSheet.create({
   },
   drawerFooterText: {
     fontSize: 11,
-    color: '#94a3b8',
+    color: '#64748b',
   },
 });

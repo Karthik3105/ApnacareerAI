@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import ScreenBackground from '../components/ScreenBackground';
 
 const { width } = Dimensions.get('window');
 
@@ -29,11 +30,12 @@ export default function HomeScreen({
 
   const handleApplyJob = (jobId: string, jobTitle: string) => {
     setAppliedJobs((prev) => ({ ...prev, [jobId]: true }));
-    Alert.alert('Application Submitted! 🎉', `Your ATS resume profile was sent for ${jobTitle}.`);
+    Alert.alert('Applied! 🚀', `Your profile was submitted for ${jobTitle}.`);
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScreenBackground style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       {/* Top Welcome & Streak Card */}
       <LinearGradient colors={['#111827', '#0f172a']} style={styles.welcomeCard}>
         <View style={styles.welcomeRow}>
@@ -266,7 +268,8 @@ export default function HomeScreen({
       </View>
 
       <View style={{ height: 28 }} />
-    </ScrollView>
+      </ScrollView>
+    </ScreenBackground>
   );
 }
 

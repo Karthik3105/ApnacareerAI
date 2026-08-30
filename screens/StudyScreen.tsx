@@ -12,6 +12,7 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import ScreenBackground from '../components/ScreenBackground';
 import { quizService, QuizQuestion, QuizTakeData, QuizResultData } from '../services/quizService';
 
 const EXAM_TYPES = [
@@ -24,8 +25,13 @@ const EXAM_TYPES = [
   'CA Foundation',
 ];
 
-export default function StudyScreen() {
-  const [activeTab, setActiveTab] = useState<'quiz' | 'timer' | 'pyq'>('quiz');
+interface StudyScreenProps {
+  initialTab?: 'quiz' | 'timer' | 'pyq';
+  onNavigateTab?: (tab: string) => void;
+}
+
+export default function StudyScreen({ initialTab = 'quiz', onNavigateTab }: StudyScreenProps = {}) {
+  const [activeTab, setActiveTab] = useState<'quiz' | 'timer' | 'pyq'>(initialTab);
 
   // Quiz Creator Form State
   const [selectedExam, setSelectedExam] = useState('JEE');
@@ -215,14 +221,14 @@ export default function StudyScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScreenBackground style={styles.container}>
       {/* Top Segmented Navigation */}
       <View style={styles.topSegment}>
         <TouchableOpacity
           style={[styles.segmentBtn, activeTab === 'quiz' && styles.segmentBtnActive]}
           onPress={() => setActiveTab('quiz')}
         >
-          <Ionicons name="sparkles" size={16} color={activeTab === 'quiz' ? '#2563eb' : '#64748b'} />
+          <Ionicons name="sparkles" size={16} color={activeTab === 'quiz' ? '#00e5ff' : '#64748b'} />
           <Text style={[styles.segmentText, activeTab === 'quiz' && styles.segmentTextActive]}>AI Quizzes</Text>
         </TouchableOpacity>
 
@@ -230,7 +236,7 @@ export default function StudyScreen() {
           style={[styles.segmentBtn, activeTab === 'timer' && styles.segmentBtnActive]}
           onPress={() => setActiveTab('timer')}
         >
-          <Ionicons name="timer" size={16} color={activeTab === 'timer' ? '#2563eb' : '#64748b'} />
+          <Ionicons name="timer" size={16} color={activeTab === 'timer' ? '#00e5ff' : '#64748b'} />
           <Text style={[styles.segmentText, activeTab === 'timer' && styles.segmentTextActive]}>Focus Timer</Text>
         </TouchableOpacity>
 
@@ -238,7 +244,7 @@ export default function StudyScreen() {
           style={[styles.segmentBtn, activeTab === 'pyq' && styles.segmentBtnActive]}
           onPress={() => setActiveTab('pyq')}
         >
-          <Ionicons name="library" size={16} color={activeTab === 'pyq' ? '#2563eb' : '#64748b'} />
+          <Ionicons name="library" size={16} color={activeTab === 'pyq' ? '#00e5ff' : '#64748b'} />
           <Text style={[styles.segmentText, activeTab === 'pyq' && styles.segmentTextActive]}>PYQs</Text>
         </TouchableOpacity>
       </View>
@@ -588,23 +594,22 @@ export default function StudyScreen() {
           </View>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
   },
   topSegment: {
     flexDirection: 'row',
-    backgroundColor: '#ffffff',
+    backgroundColor: '#0b1120',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    paddingTop: 56, // Leave room for floating drawer button
+    paddingTop: 64, // Leave room for floating drawer button
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
   segmentBtn: {
     flex: 1,
@@ -615,27 +620,30 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   segmentBtnActive: {
-    backgroundColor: '#eff6ff',
+    backgroundColor: 'rgba(37, 99, 235, 0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 229, 255, 0.3)',
   },
   segmentText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#64748b',
+    color: '#94a3b8',
     marginLeft: 6,
   },
   segmentTextActive: {
-    color: '#2563eb',
+    color: '#00e5ff',
+    fontWeight: '700',
   },
   scrollContent: {
     padding: 16,
     paddingBottom: 40,
   },
   creatorCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
     borderRadius: 16,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   cardHeader: {
     flexDirection: 'row',
@@ -645,19 +653,19 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#0f172a',
+    color: '#ffffff',
     marginLeft: 8,
   },
   cardSubtitle: {
     fontSize: 13,
-    color: '#64748b',
+    color: '#94a3b8',
     marginBottom: 16,
     lineHeight: 18,
   },
   fieldLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#334155',
+    color: '#cbd5e1',
     marginTop: 12,
     marginBottom: 8,
   },
@@ -666,25 +674,26 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   chip: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#1e293b',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
     marginRight: 8,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   chipActive: {
-    backgroundColor: '#eff6ff',
-    borderColor: '#2563eb',
+    backgroundColor: 'rgba(37, 99, 235, 0.3)',
+    borderColor: '#00e5ff',
   },
   chipText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#475569',
+    color: '#94a3b8',
   },
   chipTextActive: {
-    color: '#2563eb',
+    color: '#00e5ff',
+    fontWeight: '700',
   },
   difficultyRow: {
     flexDirection: 'row',
@@ -695,21 +704,22 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 10,
     alignItems: 'center',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#1e293b',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   difficultyBtnActive: {
-    backgroundColor: '#eff6ff',
-    borderColor: '#2563eb',
+    backgroundColor: 'rgba(37, 99, 235, 0.3)',
+    borderColor: '#00e5ff',
   },
   difficultyBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#475569',
+    color: '#94a3b8',
   },
   difficultyBtnTextActive: {
-    color: '#2563eb',
+    color: '#00e5ff',
+    fontWeight: '700',
   },
   statsRowInputs: {
     flexDirection: 'row',
@@ -722,26 +732,26 @@ const styles = StyleSheet.create({
   numChip: {
     flex: 1,
     paddingVertical: 8,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#1e293b',
     borderRadius: 8,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   numChipActive: {
-    backgroundColor: '#eff6ff',
-    borderColor: '#2563eb',
+    backgroundColor: 'rgba(37, 99, 235, 0.3)',
+    borderColor: '#00e5ff',
   },
   numChipText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#475569',
+    color: '#94a3b8',
   },
   numChipTextActive: {
-    color: '#2563eb',
+    color: '#00e5ff',
   },
   generateBtn: {
-    backgroundColor: '#2563eb',
+    backgroundColor: '#1d4ed8',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -767,11 +777,11 @@ const styles = StyleSheet.create({
   },
   // Taking Quiz Styles
   takingQuizContainer: {
-    backgroundColor: '#ffffff',
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   quizTopBar: {
     flexDirection: 'row',
@@ -780,26 +790,28 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
   timerChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#eff6ff',
+    backgroundColor: 'rgba(37, 99, 235, 0.25)',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 229, 255, 0.3)',
   },
   timerChipText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#2563eb',
+    color: '#00e5ff',
     marginLeft: 4,
   },
   quizProgressText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#64748b',
+    color: '#94a3b8',
   },
   questionCard: {
     marginBottom: 20,
@@ -807,7 +819,7 @@ const styles = StyleSheet.create({
   questionPrompt: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#0f172a',
+    color: '#ffffff',
     lineHeight: 24,
     marginBottom: 16,
   },
@@ -819,42 +831,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 12,
     borderRadius: 12,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#0a0f1d',
     borderWidth: 1.5,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.12)',
   },
   optionItemSelected: {
-    backgroundColor: '#eff6ff',
-    borderColor: '#2563eb',
+    backgroundColor: 'rgba(37, 99, 235, 0.25)',
+    borderColor: '#00e5ff',
   },
   optionLetterBox: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#e2e8f0',
+    backgroundColor: '#1e293b',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
   },
   optionLetterBoxSelected: {
-    backgroundColor: '#2563eb',
+    backgroundColor: '#00e5ff',
   },
   optionLetterText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#475569',
+    color: '#94a3b8',
   },
   optionLetterTextSelected: {
-    color: '#ffffff',
+    color: '#070b14',
   },
   optionText: {
     flex: 1,
     fontSize: 14,
-    color: '#334155',
+    color: '#cbd5e1',
     lineHeight: 20,
   },
   optionTextSelected: {
-    color: '#1e3a8a',
+    color: '#ffffff',
     fontWeight: '600',
   },
   quizNavRow: {
@@ -864,7 +876,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   primaryBtn: {
-    backgroundColor: '#2563eb',
+    backgroundColor: '#1d4ed8',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -879,7 +891,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   secondaryBtn: {
-    backgroundColor: '#eff6ff',
+    backgroundColor: '#1e293b',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -887,22 +899,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#bfdbfe',
+    borderColor: 'rgba(255, 255, 255, 0.12)',
   },
   secondaryBtnText: {
-    color: '#2563eb',
+    color: '#cbd5e1',
     fontSize: 14,
     fontWeight: '600',
     marginLeft: 4,
   },
   // Result View
   resultCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: 'rgba(17, 24, 39, 0.9)',
     borderRadius: 16,
     padding: 24,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   resultHeader: {
     alignItems: 'center',
@@ -911,18 +923,18 @@ const styles = StyleSheet.create({
   resultTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#0f172a',
+    color: '#ffffff',
     marginTop: 8,
   },
   resultScoreBadge: {
     fontSize: 42,
     fontWeight: '900',
-    color: '#2563eb',
+    color: '#00e5ff',
     marginVertical: 4,
   },
   resultScoreText: {
     fontSize: 15,
-    color: '#64748b',
+    color: '#94a3b8',
     fontWeight: '600',
   },
   resultStatsRow: {
@@ -932,7 +944,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: '#f1f5f9',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     marginBottom: 24,
   },
   resultStatBox: {
@@ -944,25 +956,25 @@ const styles = StyleSheet.create({
   },
   resultStatLabel: {
     fontSize: 12,
-    color: '#64748b',
+    color: '#94a3b8',
     marginTop: 2,
   },
   // Timer View
   timerCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
     borderRadius: 16,
     padding: 24,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   pomodoroCircle: {
     width: 200,
     height: 200,
     borderRadius: 100,
-    backgroundColor: '#eff6ff',
+    backgroundColor: 'rgba(37, 99, 235, 0.1)',
     borderWidth: 4,
-    borderColor: '#2563eb',
+    borderColor: '#00e5ff',
     alignItems: 'center',
     justifyContent: 'center',
     marginVertical: 24,
@@ -970,18 +982,18 @@ const styles = StyleSheet.create({
   pomodoroDigits: {
     fontSize: 44,
     fontWeight: '900',
-    color: '#1e3a8a',
+    color: '#ffffff',
   },
   pomodoroLabel: {
     fontSize: 13,
-    color: '#2563eb',
+    color: '#00e5ff',
     fontWeight: '600',
     marginTop: 4,
   },
   streakIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff7ed',
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
@@ -990,7 +1002,7 @@ const styles = StyleSheet.create({
   streakIndicatorText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#c2410c',
+    color: '#f59e0b',
     marginLeft: 6,
   },
   timerControls: {
@@ -999,11 +1011,11 @@ const styles = StyleSheet.create({
   },
   // PYQ View
   pyqCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
     borderRadius: 16,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   pyqItem: {
     flexDirection: 'row',
@@ -1011,29 +1023,27 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
   pyqTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0f172a',
+    color: '#ffffff',
   },
   pyqSubtitle: {
     fontSize: 12,
-    color: '#64748b',
+    color: '#94a3b8',
     marginTop: 2,
   },
   pyqPracticeBtn: {
-    backgroundColor: '#eff6ff',
+    backgroundColor: '#1d4ed8',
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#bfdbfe',
   },
   pyqPracticeBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#2563eb',
+    color: '#ffffff',
   },
 });

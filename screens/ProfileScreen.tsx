@@ -13,6 +13,7 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import ScreenBackground from '../components/ScreenBackground';
 import { apiClient, UserProfile } from '../services/apiClient';
 
 interface ProfileScreenProps {
@@ -100,7 +101,7 @@ export default function ProfileScreen({ onNavigateTab }: ProfileScreenProps) {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScreenBackground style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Profile Card */}
         <View style={styles.profileCard}>
@@ -278,36 +279,35 @@ export default function ProfileScreen({ onNavigateTab }: ProfileScreenProps) {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </ScreenBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
   },
   scrollContent: {
     padding: 16,
-    paddingTop: 56, // Leave room for floating drawer button
+    paddingTop: 64, // Leave room for floating drawer button
     paddingBottom: 40,
   },
   profileCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
     borderRadius: 16,
     padding: 24,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     marginBottom: 24,
   },
   avatarCircle: {
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: '#eff6ff',
+    backgroundColor: 'rgba(37, 99, 235, 0.2)',
     borderWidth: 2,
-    borderColor: '#2563eb',
+    borderColor: '#00e5ff',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
@@ -315,16 +315,16 @@ const styles = StyleSheet.create({
   avatarText: {
     fontSize: 28,
     fontWeight: '800',
-    color: '#2563eb',
+    color: '#00e5ff',
   },
   userName: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0f172a',
+    color: '#ffffff',
   },
   userEmail: {
     fontSize: 13,
-    color: '#64748b',
+    color: '#94a3b8',
     marginTop: 2,
   },
   badgeRow: {
@@ -339,34 +339,38 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   statusBadgeActive: {
-    backgroundColor: '#f0fdf4',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.3)',
   },
   statusBadgeInactive: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
   },
   statusBadgeText: {
     fontSize: 10,
     fontWeight: '700',
   },
   statusBadgeTextActive: {
-    color: '#16a34a',
+    color: '#34d399',
   },
   statusBadgeTextInactive: {
-    color: '#64748b',
+    color: '#94a3b8',
   },
   proBadge: {
-    backgroundColor: '#eff6ff',
+    backgroundColor: 'rgba(37, 99, 235, 0.25)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 229, 255, 0.4)',
   },
   proBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#2563eb',
+    color: '#00e5ff',
   },
   loginTriggerBtn: {
-    backgroundColor: '#2563eb',
+    backgroundColor: '#1d4ed8',
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 24,
@@ -385,10 +389,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: '#fef2f2',
+    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.3)',
   },
   logoutBtnText: {
-    color: '#dc2626',
+    color: '#f87171',
     fontSize: 13,
     fontWeight: '600',
     marginLeft: 4,
@@ -396,17 +402,17 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#475569',
+    color: '#cbd5e1',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 8,
     marginLeft: 4,
   },
   menuCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     marginBottom: 20,
     overflow: 'hidden',
   },
@@ -415,20 +421,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
   },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
   },
   menuIconBox: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#eff6ff',
+    backgroundColor: '#1e293b',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -436,30 +442,32 @@ const styles = StyleSheet.create({
   menuLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#0f172a',
+    color: '#ffffff',
   },
   menuSublabel: {
     fontSize: 12,
-    color: '#64748b',
+    color: '#94a3b8',
     marginTop: 1,
   },
   versionFooter: {
     textAlign: 'center',
     fontSize: 12,
-    color: '#94a3b8',
+    color: '#64748b',
     marginTop: 10,
   },
   // Modal
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    backgroundColor: 'rgba(0, 0, 0, 0.75)',
     justifyContent: 'center',
     padding: 16,
   },
   modalCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#0f172a',
     borderRadius: 18,
     padding: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -470,11 +478,11 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0f172a',
+    color: '#ffffff',
   },
   authModeToggle: {
     flexDirection: 'row',
-    backgroundColor: '#f1f5f9',
+    backgroundColor: '#1e293b',
     borderRadius: 10,
     padding: 3,
     marginBottom: 16,
@@ -486,15 +494,15 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   authToggleBtnActive: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#1d4ed8',
   },
   authToggleBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#64748b',
+    color: '#94a3b8',
   },
   authToggleBtnTextActive: {
-    color: '#2563eb',
+    color: '#ffffff',
   },
   inputGroup: {
     marginBottom: 12,
@@ -502,21 +510,21 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#334155',
+    color: '#cbd5e1',
     marginBottom: 4,
   },
   textInput: {
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#0a0f1d',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: 'rgba(255, 255, 255, 0.12)',
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
-    color: '#0f172a',
+    color: '#ffffff',
   },
   submitAuthBtn: {
-    backgroundColor: '#2563eb',
+    backgroundColor: '#1d4ed8',
     paddingVertical: 12,
     borderRadius: 10,
     alignItems: 'center',
