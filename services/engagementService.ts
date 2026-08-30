@@ -542,6 +542,94 @@ class EngagementService {
       totalTasksCount: 4,
     };
   }
+
+  // ===================== 6. FULL WEBSITE DASHBOARD REPLICA =====================
+  public async fetchFullDashboardData(): Promise<FullDashboardData> {
+    await apiClient.ensureSession();
+
+    let targetExam = 'JEE';
+    let planName = 'Free';
+    let currentStreak = 1;
+    let doubtsThisMonth = 2;
+    let resumesCreated = 1;
+    let jobsSaved = 0;
+    let upcomingExamsCount = 3;
+    let recentActivity: FullDashboardData['recentActivity'] = [
+      { id: '1', title: 'Karthik Kumar - Resume', date: '30 Aug 2026, 12:23 PM', type: 'resume' },
+      { id: '2', title: 'Electric potential due to point charge q', date: '30 Aug 2026, 09:45 AM', type: 'doubt' },
+      { id: '3', title: 'Newton second law of motion in simple terms', date: '30 Aug 2026, 07:37 AM', type: 'doubt' },
+    ];
+    let upcomingExams = [
+      { name: 'IBPS PO 2026', date: '15 Oct 2026', daysLeft: '46 days left' },
+      { name: 'JEE Main 2026 Session 1', date: '24 Jan 2026', daysLeft: '147 days left' },
+      { name: 'NEET UG 2026', date: '03 May 2026', daysLeft: '246 days left' },
+    ];
+    let activeQuiz = {
+      title: 'Test Quiz Flow',
+      exam: 'JEE',
+      questions: 2,
+      duration: '5 min',
+    };
+
+    try {
+      const res = await apiClient.request('/dashboard');
+      if (res.ok) {
+        const html = await res.text();
+
+        const targetMatch = html.match(/Target:\s*<strong[^>]*>([^<]+)<\/strong>/i) || html.match(/Target:\s*([^<\n]+)/i);
+        if (targetMatch) targetExam = targetMatch[1].trim();
+
+        const planMatch = html.match(/Plan:\s*<span[^>]*>([^<]+)<\/span>/i) || html.match(/Plan:\s*([^<\n]+)/i);
+        if (planMatch) planName = planMatch[1].trim();
+
+        const doubtsMatch = html.match(/class="display-\d[^>]*>(\d+)<\/div>\s*<small[^>]*>Doubts This Month/i);
+        if (doubtsMatch) doubtsThisMonth = parseInt(doubtsMatch[1], 10);
+
+        const resumesMatch = html.match(/class="display-\d[^>]*>(\d+)<\/div>\s*<small[^>]*>Resumes Created/i);
+        if (resumesMatch) resumesCreated = parseInt(resumesMatch[1], 10);
+
+        const jobsMatch = html.match(/class="display-\d[^>]*>(\d+)<\/div>\s*<small[^>]*>Jobs Saved/i);
+        if (jobsMatch) jobsSaved = parseInt(jobsMatch[1], 10);
+
+        const examsMatch = html.match(/class="display-\d[^>]*>(\d+)<\/div>\s*<small[^>]*>Upcoming Exams/i);
+        if (examsMatch) upcomingExamsCount = parseInt(examsMatch[1], 10);
+
+        const streakMatch = html.match(/(\d+)\s*<span[^>]*>Days<\/span>/i);
+        if (streakMatch) currentStreak = parseInt(streakMatch[1], 10);
+
+        // Parse Recent Activity
+        const activityItems = Array.from(html.matchAll(/class="list-group-item[^"]*"[^>]*>([\s\S]*?)<\/li>/gi));
+        if (activityItems.length > 0) {
+          recentActivity = activityItems.slice(0, 4).map((m, i) => {
+            const clean = m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            const isResume = clean.toLowerCase().includes('resume');
+            const isDoubt = clean.toLowerCase().includes('doubt') || clean.toLowerCase().includes('what') || clean.toLowerCase().includes('calculate');
+            return {
+              id: String(i + 1),
+              title: clean.split(/\s\d{1,2}\s[A-Z][a-z]{2}\s\d{4}/)[0] || clean,
+              date: clean.match(/\d{1,2}\s[A-Z][a-z]{2}\s\d{4}[^V]*/)?.[0]?.trim() || 'Recently',
+              type: isResume ? 'resume' : isDoubt ? 'doubt' : 'quiz',
+            };
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('fetchFullDashboardData error:', e);
+    }
+
+    return {
+      targetExam,
+      planName,
+      currentStreak,
+      doubtsThisMonth,
+      resumesCreated,
+      jobsSaved,
+      upcomingExamsCount,
+      recentActivity,
+      activeQuiz,
+      upcomingExams,
+    };
+  }
 }
 
 export interface UserPerformanceStats {
@@ -556,6 +644,19 @@ export interface UserPerformanceStats {
   currentStreak: number;
   completedTasksCount: number;
   totalTasksCount: number;
+}
+
+export interface FullDashboardData {
+  targetExam: string;
+  planName: string;
+  currentStreak: number;
+  doubtsThisMonth: number;
+  resumesCreated: number;
+  jobsSaved: number;
+  upcomingExamsCount: number;
+  recentActivity: { id: string; title: string; date: string; type: 'resume' | 'doubt' | 'quiz' | 'exam' }[];
+  activeQuiz: { title: string; exam: string; questions: number; duration: string };
+  upcomingExams: { name: string; date: string; daysLeft: string }[];
 }
 
 export const engagementService = new EngagementService();

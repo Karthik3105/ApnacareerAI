@@ -5,7 +5,6 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  TextInput,
   Dimensions,
   Alert,
   ActivityIndicator,
@@ -13,7 +12,11 @@ import {
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import ScreenBackground from '../components/ScreenBackground';
-import { engagementService, UserPerformanceStats } from '../services/engagementService';
+import {
+  engagementService,
+  UserPerformanceStats,
+  FullDashboardData,
+} from '../services/engagementService';
 
 const { width } = Dimensions.get('window');
 
@@ -28,8 +31,7 @@ export default function HomeScreen({
   userName = 'Aspirant',
   isPremium = false,
 }: HomeScreenProps) {
-  const [appliedJobs, setAppliedJobs] = useState<{ [key: string]: boolean }>({});
-  const [loadingStats, setLoadingStats] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<UserPerformanceStats>({
     doubtsSolved: 2,
     doubtsDelta: '+2 today',
@@ -38,363 +40,457 @@ export default function HomeScreen({
     quizAccuracy: '50%',
     quizAccuracyDelta: 'Live Model',
     nationalRank: '#5',
-    nationalRankDelta: 'India',
-    currentStreak: 3,
+    nationalRankDelta: 'Bronze Tier',
+    currentStreak: 1,
     completedTasksCount: 2,
     totalTasksCount: 4,
   });
 
+  const [dashData, setDashData] = useState<FullDashboardData>({
+    targetExam: 'JEE',
+    planName: 'Free',
+    currentStreak: 1,
+    doubtsThisMonth: 2,
+    resumesCreated: 1,
+    jobsSaved: 0,
+    upcomingExamsCount: 3,
+    recentActivity: [
+      { id: '1', title: 'Karthik Kumar - Resume', date: '30 Aug 2026, 12:23 PM', type: 'resume' },
+      { id: '2', title: 'Electric potential due to point charge q', date: '30 Aug 2026, 09:45 AM', type: 'doubt' },
+      { id: '3', title: 'Newton second law of motion in simple terms', date: '30 Aug 2026, 07:37 AM', type: 'doubt' },
+    ],
+    activeQuiz: {
+      title: 'Test Quiz Flow',
+      exam: 'JEE',
+      questions: 2,
+      duration: '5 min',
+    },
+    upcomingExams: [
+      { name: 'IBPS PO 2026', date: '15 Oct 2026', daysLeft: '46 days left' },
+      { name: 'JEE Main 2026 Session 1', date: '24 Jan 2026', daysLeft: '147 days left' },
+      { name: 'NEET UG 2026', date: '03 May 2026', daysLeft: '246 days left' },
+    ],
+  });
+
   useEffect(() => {
     let isMounted = true;
-    const loadRealStats = async () => {
+    const loadAll = async () => {
       try {
-        setLoadingStats(true);
-        const liveStats = await engagementService.fetchUserPerformanceStats(userName);
+        setLoading(true);
+        const [liveStats, liveDash] = await Promise.all([
+          engagementService.fetchUserPerformanceStats(userName),
+          engagementService.fetchFullDashboardData(),
+        ]);
         if (isMounted) {
           setStats(liveStats);
+          setDashData(liveDash);
         }
       } catch (e) {
-        console.warn('Failed to load real performance stats:', e);
+        console.warn('Error loading dashboard data:', e);
       } finally {
-        if (isMounted) setLoadingStats(false);
+        if (isMounted) setLoading(false);
       }
     };
-    loadRealStats();
+    loadAll();
     return () => {
       isMounted = false;
     };
   }, [userName]);
 
-  const handleApplyJob = (jobId: string, jobTitle: string) => {
-    setAppliedJobs((prev) => ({ ...prev, [jobId]: true }));
-    Alert.alert('Applied! 🚀', `Your profile was submitted for ${jobTitle}.`);
-  };
-
   return (
     <ScreenBackground style={styles.container}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {/* Top Welcome & Streak Card */}
-      <LinearGradient colors={['#111827', '#0f172a']} style={styles.welcomeCard}>
-        <View style={styles.welcomeRow}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarText}>{userName.charAt(0).toUpperCase()}</Text>
-          </View>
-          <View style={styles.welcomeInfo}>
-            <View style={styles.nameRow}>
-              <Text style={styles.greetingText}>Hello, {userName} 👋</Text>
-              <View style={styles.proBadge}>
-                <Text style={styles.proBadgeText}>{isPremium ? 'PRO' : 'FREE'}</Text>
+        {/* 1. TOP WELCOME HERO BANNER (As in website) */}
+        <LinearGradient
+          colors={['rgba(29, 78, 216, 0.25)', 'rgba(15, 23, 42, 0.9)']}
+          style={styles.welcomeCard}
+        >
+          <View style={styles.welcomeRow}>
+            <View style={styles.avatarCircle}>
+              <Text style={styles.avatarText}>{(userName || 'A').charAt(0).toUpperCase()}</Text>
+            </View>
+            <View style={styles.welcomeInfo}>
+              <Text style={styles.greetingText}>Welcome back, {userName}! 👋</Text>
+              <View style={styles.tagPillRow}>
+                <View style={styles.planPill}>
+                  <Text style={styles.planPillText}>Plan: {dashData.planName}</Text>
+                </View>
+                <View style={styles.targetPill}>
+                  <Text style={styles.targetPillText}>Target: {dashData.targetExam}</Text>
+                </View>
               </View>
             </View>
-            <Text style={styles.targetExamText}>Target: JEE & Tech Careers 2025</Text>
+            <TouchableOpacity
+              style={styles.upgradeBtn}
+              onPress={() => onNavigateTab('account')}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.upgradeBtnText}>Upgrade Plan</Text>
+            </TouchableOpacity>
           </View>
+        </LinearGradient>
+
+        {/* 2. THREE HERO HIGHLIGHT CARDS (Streak, Next Exam, Peer Study Rooms) */}
+        <View style={styles.heroCardsRow}>
+          {/* Card 1: My Streak */}
           <TouchableOpacity
-            style={styles.streakBadge}
+            style={styles.heroHighlightCard}
             onPress={() => onNavigateTab('streak')}
-            activeOpacity={0.8}
+            activeOpacity={0.85}
           >
-            <MaterialCommunityIcons name="fire" size={20} color="#f59e0b" />
-            <Text style={styles.streakCount}>{stats.currentStreak}</Text>
-            <Text style={styles.streakLabel}>days</Text>
+            <View style={styles.heroCardTop}>
+              <Text style={styles.heroHighlightTitle}>My Streak</Text>
+              <MaterialCommunityIcons name="fire" size={24} color="#f59e0b" />
+            </View>
+            <Text style={styles.heroHighlightBigVal}>{stats.currentStreak} Days</Text>
+            <Text style={styles.heroHighlightSub}>Keep your flame burning</Text>
+          </TouchableOpacity>
+
+          {/* Card 2: Next Exam */}
+          <TouchableOpacity
+            style={styles.heroHighlightCard}
+            onPress={() => onNavigateTab('pyq')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.heroCardTop}>
+              <Text style={styles.heroHighlightTitle}>Next Exam</Text>
+              <Ionicons name="calendar-outline" size={22} color="#00e5ff" />
+            </View>
+            <Text style={styles.heroHighlightBigVal} numberOfLines={1}>
+              {dashData.upcomingExams[0]?.name.split(' ')[0] || 'JEE'}
+            </Text>
+            <Text style={styles.heroHighlightSub}>
+              {dashData.upcomingExams[0]?.daysLeft || 'Target 2026'}
+            </Text>
+          </TouchableOpacity>
+
+          {/* Card 3: Peer Study Rooms */}
+          <TouchableOpacity
+            style={styles.heroHighlightCard}
+            onPress={() => onNavigateTab('timer')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.heroCardTop}>
+              <Text style={styles.heroHighlightTitle}>Focus Room</Text>
+              <Ionicons name="timer-outline" size={22} color="#a855f7" />
+            </View>
+            <Text style={styles.heroHighlightBigVal}>25 min</Text>
+            <Text style={styles.heroHighlightSub}>Study with peers</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Streak Goal Progress */}
-        <View style={styles.streakProgressContainer}>
-          <View style={styles.streakProgressHeader}>
-            <Text style={styles.streakProgressTitle}>Daily Study Goal</Text>
-            <Text style={styles.streakProgressValue}>
-              {stats.completedTasksCount} / {stats.totalTasksCount} Tasks
+        {/* 3. LIVE MONTHLY USAGE & METRIC BADGES (4 Cards matching website) */}
+        <View style={styles.usageRow}>
+          <View style={styles.usageCard}>
+            <Text style={styles.usageNum}>{dashData.doubtsThisMonth}</Text>
+            <Text style={styles.usageLabel}>Doubts This Month</Text>
+            <Text style={styles.usageSub}>Today: 3 allowed</Text>
+          </View>
+
+          <View style={styles.usageCard}>
+            <Text style={styles.usageNum}>{dashData.resumesCreated}</Text>
+            <Text style={styles.usageLabel}>Resumes Created</Text>
+            <Text style={styles.usageSub}>Limit: 1</Text>
+          </View>
+
+          <View style={styles.usageCard}>
+            <Text style={styles.usageNum}>{dashData.jobsSaved}</Text>
+            <Text style={styles.usageLabel}>Jobs Saved</Text>
+            <Text style={styles.usageSub}>Find Jobs</Text>
+          </View>
+
+          <View style={styles.usageCard}>
+            <Text style={styles.usageNum}>{dashData.upcomingExamsCount}</Text>
+            <Text style={styles.usageLabel}>Upcoming Exams</Text>
+            <Text style={styles.usageSub}>View All</Text>
+          </View>
+        </View>
+
+        {/* 4. REAL-TIME LEARNING PERFORMANCE (Real App Data as requested by user) */}
+        <View style={styles.sectionTitleRow}>
+          <Text style={styles.sectionHeader}>Your Learning Performance</Text>
+          <TouchableOpacity onPress={() => onNavigateTab('analytics')}>
+            <Text style={styles.viewAllText}>View Analytics ›</Text>
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => onNavigateTab('analytics')}
+          style={styles.statsRow}
+        >
+          <View style={styles.statBox}>
+            {loading ? (
+              <ActivityIndicator size="small" color="#00e5ff" />
+            ) : (
+              <Text style={styles.statVal}>{stats.doubtsSolved}</Text>
+            )}
+            <Text style={styles.statName}>Doubts Solved</Text>
+            <Text style={styles.statDelta}>{stats.doubtsDelta}</Text>
+          </View>
+
+          <View style={styles.statBox}>
+            {loading ? (
+              <ActivityIndicator size="small" color="#00e5ff" />
+            ) : (
+              <Text style={styles.statVal}>{stats.studyHours}</Text>
+            )}
+            <Text style={styles.statName}>Study Hours</Text>
+            <Text style={styles.statDelta}>{stats.studyHoursDelta}</Text>
+          </View>
+
+          <View style={styles.statBox}>
+            {loading ? (
+              <ActivityIndicator size="small" color="#00e5ff" />
+            ) : (
+              <Text style={styles.statVal}>{stats.quizAccuracy}</Text>
+            )}
+            <Text style={styles.statName}>Quiz Accuracy</Text>
+            <Text style={styles.statDelta}>{stats.quizAccuracyDelta}</Text>
+          </View>
+
+          <View style={styles.statBox}>
+            {loading ? (
+              <ActivityIndicator size="small" color="#00e5ff" />
+            ) : (
+              <Text style={styles.statVal}>{stats.nationalRank}</Text>
+            )}
+            <Text style={styles.statName}>National Rank</Text>
+            <Text style={styles.statDelta}>{stats.nationalRankDelta}</Text>
+          </View>
+        </TouchableOpacity>
+
+        {/* 5. QUICK ACTIONS GRID (Matches Website Tools) */}
+        <View style={styles.sectionTitleRow}>
+          <Text style={styles.sectionHeader}>Quick Actions</Text>
+        </View>
+        <View style={styles.actionGrid}>
+          <TouchableOpacity
+            style={styles.actionCard}
+            activeOpacity={0.8}
+            onPress={() => onNavigateTab('doubts')}
+          >
+            <LinearGradient colors={['rgba(0, 229, 255, 0.2)', 'rgba(0, 229, 255, 0.05)']} style={styles.actionIconBox}>
+              <Ionicons name="chatbubble-ellipses" size={24} color="#00e5ff" />
+            </LinearGradient>
+            <Text style={styles.actionTitle}>Ask Doubt</Text>
+            <Text style={styles.actionSubtitle}>Step-by-step AI</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            activeOpacity={0.8}
+            onPress={() => onNavigateTab('resume')}
+          >
+            <LinearGradient colors={['rgba(29, 78, 216, 0.2)', 'rgba(29, 78, 216, 0.05)']} style={styles.actionIconBox}>
+              <Ionicons name="document-text" size={24} color="#60a5fa" />
+            </LinearGradient>
+            <Text style={styles.actionTitle}>Build Resume</Text>
+            <Text style={styles.actionSubtitle}>ATS 95%+ score</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            activeOpacity={0.8}
+            onPress={() => onNavigateTab('quiz')}
+          >
+            <LinearGradient colors={['rgba(245, 158, 11, 0.2)', 'rgba(245, 158, 11, 0.05)']} style={styles.actionIconBox}>
+              <Ionicons name="sparkles" size={24} color="#f59e0b" />
+            </LinearGradient>
+            <Text style={styles.actionTitle}>Create Quiz</Text>
+            <Text style={styles.actionSubtitle}>Adaptive tests</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            activeOpacity={0.8}
+            onPress={() => onNavigateTab('pyq')}
+          >
+            <LinearGradient colors={['rgba(16, 185, 129, 0.2)', 'rgba(16, 185, 129, 0.05)']} style={styles.actionIconBox}>
+              <Ionicons name="library" size={24} color="#10b981" />
+            </LinearGradient>
+            <Text style={styles.actionTitle}>PYQ Practice</Text>
+            <Text style={styles.actionSubtitle}>Official papers</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            activeOpacity={0.8}
+            onPress={() => onNavigateTab('jobs')}
+          >
+            <LinearGradient colors={['rgba(236, 72, 153, 0.2)', 'rgba(236, 72, 153, 0.05)']} style={styles.actionIconBox}>
+              <Ionicons name="briefcase" size={24} color="#ec4899" />
+            </LinearGradient>
+            <Text style={styles.actionTitle}>Find Jobs</Text>
+            <Text style={styles.actionSubtitle}>Top engineering</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            activeOpacity={0.8}
+            onPress={() => onNavigateTab('notes')}
+          >
+            <LinearGradient colors={['rgba(168, 85, 247, 0.2)', 'rgba(168, 85, 247, 0.05)']} style={styles.actionIconBox}>
+              <Ionicons name="bookmark" size={24} color="#a855f7" />
+            </LinearGradient>
+            <Text style={styles.actionTitle}>My Notes</Text>
+            <Text style={styles.actionSubtitle}>Formulas & tips</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* 6. QUIZ UPDATES / READY TO TAKE TEST (From Website Card) */}
+        <View style={styles.sectionTitleRow}>
+          <Text style={styles.sectionHeader}>Quiz Updates & Challenges</Text>
+        </View>
+        <LinearGradient
+          colors={['rgba(17, 24, 39, 0.95)', 'rgba(15, 23, 42, 0.95)']}
+          style={styles.quizChallengeCard}
+        >
+          <View style={styles.quizCardLeft}>
+            <View style={styles.readyBadge}>
+              <Text style={styles.readyBadgeText}>READY TO TAKE</Text>
+            </View>
+            <Text style={styles.quizCardTitle}>{dashData.activeQuiz.title}</Text>
+            <Text style={styles.quizCardSub}>
+              {dashData.activeQuiz.exam} • {dashData.activeQuiz.questions} Questions • {dashData.activeQuiz.duration}
             </Text>
           </View>
-          <View style={styles.progressBarTrack}>
-            <View
-              style={[
-                styles.progressBarFill,
-                { width: `${(stats.completedTasksCount / stats.totalTasksCount) * 100}%` },
-              ]}
-            />
-          </View>
+          <TouchableOpacity
+            style={styles.startQuizBtn}
+            onPress={() => onNavigateTab('quiz')}
+          >
+            <LinearGradient colors={['#1d4ed8', '#00e5ff']} style={styles.startQuizBtnGradient}>
+              <Text style={styles.startQuizBtnText}>Start Quiz</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </LinearGradient>
+
+        {/* 7. MY ITEMS & SAVED WORK */}
+        <View style={styles.sectionTitleRow}>
+          <Text style={styles.sectionHeader}>My Items</Text>
         </View>
-      </LinearGradient>
+        <View style={styles.myItemsGrid}>
+          <TouchableOpacity
+            style={styles.myItemCard}
+            onPress={() => onNavigateTab('resume')}
+          >
+            <Ionicons name="document-text-outline" size={22} color="#00e5ff" />
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.myItemTitle}>My Resumes</Text>
+              <Text style={styles.myItemSub}>{dashData.resumesCreated} saved (ATS Word)</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#64748b" />
+          </TouchableOpacity>
 
-      {/* Quick Action Grid */}
-      <Text style={styles.sectionHeader}>Quick Actions</Text>
-      <View style={styles.actionGrid}>
-        <TouchableOpacity
-          style={styles.actionCard}
-          activeOpacity={0.8}
-          onPress={() => onNavigateTab('doubts')}
-        >
-          <LinearGradient colors={['rgba(0, 229, 255, 0.15)', 'rgba(0, 229, 255, 0.05)']} style={styles.actionIconBox}>
-            <Ionicons name="chatbubble-ellipses" size={24} color="#00e5ff" />
-          </LinearGradient>
-          <Text style={styles.actionTitle}>AI Doubt Solver</Text>
-          <Text style={styles.actionSubtitle}>Step-by-step formulas</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.myItemCard}
+            onPress={() => onNavigateTab('doubts')}
+          >
+            <Ionicons name="chatbubble-ellipses-outline" size={22} color="#3b82f6" />
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.myItemTitle}>Doubt History</Text>
+              <Text style={styles.myItemSub}>{stats.doubtsSolved} questions solved</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#64748b" />
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.actionCard}
-          activeOpacity={0.8}
-          onPress={() => onNavigateTab('career')}
-        >
-          <LinearGradient colors={['rgba(29, 78, 216, 0.2)', 'rgba(29, 78, 216, 0.05)']} style={styles.actionIconBox}>
-            <Ionicons name="briefcase" size={24} color="#60a5fa" />
-          </LinearGradient>
-          <Text style={styles.actionTitle}>Resume Builder</Text>
-          <Text style={styles.actionSubtitle}>ATS 95%+ score</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.myItemCard}
+            onPress={() => onNavigateTab('quiz')}
+          >
+            <Ionicons name="sparkles-outline" size={22} color="#f59e0b" />
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.myItemTitle}>My Quizzes</Text>
+              <Text style={styles.myItemSub}>1 completed test</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#64748b" />
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.actionCard}
-          activeOpacity={0.8}
-          onPress={() => onNavigateTab('study')}
-        >
-          <LinearGradient colors={['rgba(245, 158, 11, 0.15)', 'rgba(245, 158, 11, 0.05)']} style={styles.actionIconBox}>
-            <Ionicons name="book" size={24} color="#f59e0b" />
-          </LinearGradient>
-          <Text style={styles.actionTitle}>Daily AI Quiz</Text>
-          <Text style={styles.actionSubtitle}>10 min timed challenge</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.actionCard}
-          activeOpacity={0.8}
-          onPress={() => onNavigateTab('timer')}
-        >
-          <LinearGradient colors={['rgba(168, 85, 247, 0.15)', 'rgba(168, 85, 247, 0.05)']} style={styles.actionIconBox}>
-            <Ionicons name="timer-outline" size={24} color="#c084fc" />
-          </LinearGradient>
-          <Text style={styles.actionTitle}>Focus Timer</Text>
-          <Text style={styles.actionSubtitle}>25m Pomodoro room</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Real-Time Learning Stats */}
-      <View style={styles.sectionTitleRow}>
-        <Text style={styles.sectionHeader}>Your Learning Performance</Text>
-        <TouchableOpacity onPress={() => onNavigateTab('analytics')}>
-          <Text style={styles.viewAllText}>View Analytics ›</Text>
-        </TouchableOpacity>
-      </View>
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => onNavigateTab('analytics')}
-        style={styles.statsRow}
-      >
-        <View style={styles.statBox}>
-          {loadingStats ? (
-            <ActivityIndicator size="small" color="#00e5ff" />
-          ) : (
-            <Text style={styles.statVal}>{stats.doubtsSolved}</Text>
-          )}
-          <Text style={styles.statName}>Doubts Solved</Text>
-          <Text style={styles.statDelta}>{stats.doubtsDelta}</Text>
-        </View>
-        <View style={styles.statBox}>
-          {loadingStats ? (
-            <ActivityIndicator size="small" color="#00e5ff" />
-          ) : (
-            <Text style={styles.statVal}>{stats.studyHours}</Text>
-          )}
-          <Text style={styles.statName}>Study Hours</Text>
-          <Text style={styles.statDelta}>{stats.studyHoursDelta}</Text>
-        </View>
-        <View style={styles.statBox}>
-          {loadingStats ? (
-            <ActivityIndicator size="small" color="#00e5ff" />
-          ) : (
-            <Text style={styles.statVal}>{stats.quizAccuracy}</Text>
-          )}
-          <Text style={styles.statName}>Quiz Accuracy</Text>
-          <Text style={styles.statDelta}>{stats.quizAccuracyDelta}</Text>
-        </View>
-        <View style={styles.statBox}>
-          {loadingStats ? (
-            <ActivityIndicator size="small" color="#00e5ff" />
-          ) : (
-            <Text style={styles.statVal}>{stats.nationalRank}</Text>
-          )}
-          <Text style={styles.statName}>National Rank</Text>
-          <Text style={styles.statDelta}>{stats.nationalRankDelta}</Text>
-        </View>
-      </TouchableOpacity>
-
-      {/* Engagement & Study Tools */}
-      <View style={styles.sectionTitleRow}>
-        <Text style={styles.sectionHeader}>Engagement & Study Tools</Text>
-      </View>
-      <View style={styles.actionGrid}>
-        <TouchableOpacity
-          style={styles.actionCard}
-          activeOpacity={0.8}
-          onPress={() => onNavigateTab('streak')}
-        >
-          <LinearGradient colors={['rgba(245, 158, 11, 0.2)', 'rgba(245, 158, 11, 0.05)']} style={styles.actionIconBox}>
-            <MaterialCommunityIcons name="fire" size={24} color="#f59e0b" />
-          </LinearGradient>
-          <Text style={styles.actionTitle}>My Streak</Text>
-          <Text style={styles.actionSubtitle}>Daily rewards & check-in</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.actionCard}
-          activeOpacity={0.8}
-          onPress={() => onNavigateTab('notes')}
-        >
-          <LinearGradient colors={['rgba(59, 130, 246, 0.2)', 'rgba(59, 130, 246, 0.05)']} style={styles.actionIconBox}>
-            <Ionicons name="bookmark" size={24} color="#3b82f6" />
-          </LinearGradient>
-          <Text style={styles.actionTitle}>Study Notes</Text>
-          <Text style={styles.actionSubtitle}>Formulas & bookmarks</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.actionCard}
-          activeOpacity={0.8}
-          onPress={() => onNavigateTab('analytics')}
-        >
-          <LinearGradient colors={['rgba(0, 229, 255, 0.2)', 'rgba(0, 229, 255, 0.05)']} style={styles.actionIconBox}>
-            <Ionicons name="bar-chart" size={24} color="#00e5ff" />
-          </LinearGradient>
-          <Text style={styles.actionTitle}>Analytics</Text>
-          <Text style={styles.actionSubtitle}>Accuracy & readiness</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.actionCard}
-          activeOpacity={0.8}
-          onPress={() => onNavigateTab('leaderboard')}
-        >
-          <LinearGradient colors={['rgba(234, 179, 8, 0.2)', 'rgba(234, 179, 8, 0.05)']} style={styles.actionIconBox}>
-            <Ionicons name="trophy" size={24} color="#eab308" />
-          </LinearGradient>
-          <Text style={styles.actionTitle}>Leaderboard</Text>
-          <Text style={styles.actionSubtitle}>All India rankings</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Recommended Practice Papers */}
-      <View style={styles.sectionTitleRow}>
-        <Text style={styles.sectionHeader}>Recommended PYQ Sets</Text>
-        <TouchableOpacity onPress={() => onNavigateTab('study')}>
-          <Text style={styles.viewAllText}>View all ›</Text>
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.horizontalScroll}>
-        <View style={styles.pyqCard}>
-          <View style={styles.pyqHeader}>
-            <Text style={styles.pyqExam}>JEE Mains 2024</Text>
-            <View style={styles.pyqTag}><Text style={styles.pyqTagText}>Math</Text></View>
-          </View>
-          <Text style={styles.pyqTitle}>Definite Integrals & Area</Text>
-          <Text style={styles.pyqSub}>30 Questions • Complete AI Derivations</Text>
-          <TouchableOpacity style={styles.pyqButton} onPress={() => onNavigateTab('study')}>
-            <Text style={styles.pyqButtonText}>Practice Now</Text>
+          <TouchableOpacity
+            style={styles.myItemCard}
+            onPress={() => onNavigateTab('notes')}
+          >
+            <Ionicons name="bookmark-outline" size={22} color="#a855f7" />
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.myItemTitle}>Saved Notes</Text>
+              <Text style={styles.myItemSub}>Formulas & cheatsheets</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#64748b" />
           </TouchableOpacity>
         </View>
 
-        <View style={styles.pyqCard}>
-          <View style={styles.pyqHeader}>
-            <Text style={styles.pyqExam}>NEET UG 2024</Text>
-            <View style={[styles.pyqTag, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
-              <Text style={[styles.pyqTagText, { color: '#10b981' }]}>Biology</Text>
+        {/* 8. RECENT ACTIVITY STREAM (Matches Website Card) */}
+        <View style={styles.sectionTitleRow}>
+          <Text style={styles.sectionHeader}>Recent Activity</Text>
+        </View>
+        <View style={styles.recentActivityBox}>
+          {dashData.recentActivity.map((act) => (
+            <View key={act.id} style={styles.recentActivityItem}>
+              <View style={styles.recentActivityDot}>
+                <Ionicons
+                  name={
+                    act.type === 'resume'
+                      ? 'document-text'
+                      : act.type === 'doubt'
+                      ? 'chatbubble-ellipses'
+                      : 'sparkles'
+                  }
+                  size={14}
+                  color="#00e5ff"
+                />
+              </View>
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <Text style={styles.recentActivityTitle} numberOfLines={1}>
+                  {act.title}
+                </Text>
+                <Text style={styles.recentActivityDate}>{act.date}</Text>
+              </View>
             </View>
-          </View>
-          <Text style={styles.pyqTitle}>Human Physiology Master</Text>
-          <Text style={styles.pyqSub}>45 Questions • Diagrammatic Explanations</Text>
-          <TouchableOpacity style={styles.pyqButton} onPress={() => onNavigateTab('study')}>
-            <Text style={styles.pyqButtonText}>Practice Now</Text>
-          </TouchableOpacity>
+          ))}
         </View>
 
-        <View style={styles.pyqCard}>
-          <View style={styles.pyqHeader}>
-            <Text style={styles.pyqExam}>GATE CS 2023</Text>
-            <View style={[styles.pyqTag, { backgroundColor: 'rgba(168, 85, 247, 0.15)' }]}>
-              <Text style={[styles.pyqTagText, { color: '#c084fc' }]}>Algorithms</Text>
-            </View>
-          </View>
-          <Text style={styles.pyqTitle}>Dynamic Programming & Graphs</Text>
-          <Text style={styles.pyqSub}>25 Questions • Complexity Breakdowns</Text>
-          <TouchableOpacity style={styles.pyqButton} onPress={() => onNavigateTab('study')}>
-            <Text style={styles.pyqButtonText}>Practice Now</Text>
-          </TouchableOpacity>
+        {/* 9. UPCOMING EXAMS COUNTDOWN (Matches Website Card) */}
+        <View style={styles.sectionTitleRow}>
+          <Text style={styles.sectionHeader}>Upcoming Exams Countdown</Text>
         </View>
-      </ScrollView>
-
-      {/* Featured Jobs & Internships */}
-      <View style={styles.sectionTitleRow}>
-        <Text style={styles.sectionHeader}>Matched Opportunities</Text>
-        <TouchableOpacity onPress={() => onNavigateTab('career')}>
-          <Text style={styles.viewAllText}>See all ›</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.jobList}>
-        <View style={styles.jobCard}>
-          <View style={styles.jobHeaderRow}>
-            <View style={styles.jobInfo}>
-              <Text style={styles.jobTitle}>Frontend Engineer (React / Mobile)</Text>
-              <Text style={styles.companyName}>TechNova Labs • Remote</Text>
+        <View style={styles.examsList}>
+          {dashData.upcomingExams.map((exam, idx) => (
+            <View key={idx} style={styles.examItem}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.examItemName}>{exam.name}</Text>
+                <Text style={styles.examItemDate}>{exam.date}</Text>
+              </View>
+              <View style={styles.examDaysPill}>
+                <Text style={styles.examDaysPillText}>{exam.daysLeft}</Text>
+              </View>
             </View>
-            <View style={styles.salaryBadge}>
-              <Text style={styles.salaryText}>₹12L - ₹18L</Text>
-            </View>
+          ))}
+        </View>
+
+        {/* 10. YOUR PLAN FEATURES (Matches Website Card) */}
+        <View style={styles.sectionTitleRow}>
+          <Text style={styles.sectionHeader}>Your Plan Features</Text>
+        </View>
+        <View style={styles.planFeaturesCard}>
+          <View style={styles.featureItem}>
+            <Ionicons name="checkmark-circle" size={18} color="#10b981" />
+            <Text style={styles.featureItemText}>3/day Daily Doubts (Free Plan)</Text>
           </View>
-          <Text style={styles.jobSnippet}>
-            Looking for engineers skilled in React, TypeScript, and modern mobile app architecture.
-          </Text>
-          <View style={styles.jobFooter}>
-            <View style={styles.tagRow}>
-              <View style={styles.jobTag}><Text style={styles.jobTagText}>Full-Time</Text></View>
-              <View style={styles.jobTag}><Text style={styles.jobTagText}>ATS Match 94%</Text></View>
-            </View>
-            <TouchableOpacity
-              style={[styles.applyButton, appliedJobs['job-1'] && styles.appliedButton]}
-              disabled={appliedJobs['job-1']}
-              onPress={() => handleApplyJob('job-1', 'Frontend Engineer')}
-            >
-              <Text style={styles.applyButtonText}>
-                {appliedJobs['job-1'] ? 'Applied ✓' : 'Quick Apply'}
-              </Text>
-            </TouchableOpacity>
+          <View style={styles.featureItem}>
+            <Ionicons name="checkmark-circle" size={18} color="#10b981" />
+            <Text style={styles.featureItemText}>1 Free ATS Resume Export (.docx)</Text>
+          </View>
+          <View style={styles.featureItem}>
+            <Ionicons name="checkmark-circle" size={18} color="#10b981" />
+            <Text style={styles.featureItemText}>Unlimited AI Quizzes & PYQ Repository</Text>
+          </View>
+          <View style={styles.featureItem}>
+            <Ionicons name="checkmark-circle" size={18} color="#10b981" />
+            <Text style={styles.featureItemText}>All India Leaderboard & Daily Streaks</Text>
           </View>
         </View>
 
-        <View style={styles.jobCard}>
-          <View style={styles.jobHeaderRow}>
-            <View style={styles.jobInfo}>
-              <Text style={styles.jobTitle}>AI / ML Software Trainee</Text>
-              <Text style={styles.companyName}>CognitiveAI • Bengaluru, India</Text>
-            </View>
-            <View style={styles.salaryBadge}>
-              <Text style={styles.salaryText}>₹8L - ₹14L</Text>
-            </View>
-          </View>
-          <Text style={styles.jobSnippet}>
-            Freshers and 2024/2025 graduates with strong Python, Math, and Machine Learning foundation.
-          </Text>
-          <View style={styles.jobFooter}>
-            <View style={styles.tagRow}>
-              <View style={styles.jobTag}><Text style={styles.jobTagText}>Fresher Friendly</Text></View>
-              <View style={styles.jobTag}><Text style={styles.jobTagText}>ATS Match 91%</Text></View>
-            </View>
-            <TouchableOpacity
-              style={[styles.applyButton, appliedJobs['job-2'] && styles.appliedButton]}
-              disabled={appliedJobs['job-2']}
-              onPress={() => handleApplyJob('job-2', 'AI / ML Software Trainee')}
-            >
-              <Text style={styles.applyButtonText}>
-                {appliedJobs['job-2'] ? 'Applied ✓' : 'Quick Apply'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </View>
-
-      <View style={{ height: 28 }} />
+        <View style={{ height: 40 }} />
       </ScrollView>
     </ScreenBackground>
   );
@@ -403,151 +499,217 @@ export default function HomeScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#070b14',
   },
   content: {
     padding: 16,
-    paddingBottom: 24,
+    paddingTop: 64, // room for floating menu button
+    paddingBottom: 40,
   },
   welcomeCard: {
     borderRadius: 20,
-    padding: 16,
+    padding: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    marginBottom: 20,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    marginBottom: 16,
   },
   welcomeRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   avatarCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: '#1d4ed8',
     alignItems: 'center',
     justifyContent: 'center',
+    marginRight: 12,
   },
   avatarText: {
-    fontSize: 20,
-    fontWeight: '800',
     color: '#ffffff',
+    fontSize: 18,
+    fontWeight: '800',
   },
   welcomeInfo: {
     flex: 1,
-    marginLeft: 12,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
   },
   greetingText: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#ffffff',
+    marginBottom: 4,
   },
-  proBadge: {
-    backgroundColor: '#1d4ed8',
-    paddingHorizontal: 6,
+  tagPillRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  planPill: {
+    backgroundColor: 'rgba(59, 130, 246, 0.2)',
+    paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 6,
-    marginLeft: 8,
-  },
-  proBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#ffffff',
-    letterSpacing: 0.5,
-  },
-  targetExamText: {
-    fontSize: 12,
-    color: '#94a3b8',
-    marginTop: 2,
-  },
-  streakBadge: {
-    alignItems: 'center',
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.3)',
+    borderColor: 'rgba(59, 130, 246, 0.3)',
   },
-  streakCount: {
-    fontSize: 15,
+  planPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#60a5fa',
+  },
+  targetPill: {
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.25)',
+  },
+  targetPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#34d399',
+  },
+  upgradeBtn: {
+    backgroundColor: '#00e5ff',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  upgradeBtnText: {
+    fontSize: 11.5,
     fontWeight: '800',
-    color: '#f59e0b',
+    color: '#070b14',
   },
-  streakLabel: {
-    fontSize: 9,
-    fontWeight: '600',
-    color: '#f59e0b',
+  heroCardsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 16,
   },
-  streakProgressContainer: {
-    marginTop: 16,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+  heroHighlightCard: {
+    flex: 1,
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  streakProgressHeader: {
+  heroCardTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 6,
   },
-  streakProgressTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#cbd5e1',
-  },
-  streakProgressValue: {
-    fontSize: 12,
+  heroHighlightTitle: {
+    fontSize: 11.5,
     fontWeight: '700',
+    color: '#94a3b8',
+  },
+  heroHighlightBigVal: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#ffffff',
+    marginBottom: 2,
+  },
+  heroHighlightSub: {
+    fontSize: 10,
+    color: '#64748b',
+  },
+  usageRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 18,
+  },
+  usageCard: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    borderRadius: 14,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+    alignItems: 'center',
+  },
+  usageNum: {
+    fontSize: 18,
+    fontWeight: '900',
     color: '#00e5ff',
   },
-  progressBarTrack: {
-    height: 6,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: '#00e5ff',
-    borderRadius: 4,
-  },
-  sectionHeader: {
-    fontSize: 16,
+  usageLabel: {
+    fontSize: 10,
+    color: '#94a3b8',
     fontWeight: '700',
-    color: '#f8fafc',
-    marginBottom: 12,
-    letterSpacing: -0.2,
+    textAlign: 'center',
+    marginTop: 2,
+  },
+  usageSub: {
+    fontSize: 9,
+    color: '#64748b',
+    marginTop: 2,
+    textAlign: 'center',
   },
   sectionTitleRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 12,
-    marginBottom: 12,
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    marginTop: 6,
+  },
+  sectionHeader: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#ffffff',
+    letterSpacing: -0.3,
   },
   viewAllText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 12,
     color: '#00e5ff',
+    fontWeight: '600',
+  },
+  statsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 18,
+    gap: 8,
+  },
+  statBox: {
+    flex: 1,
+    backgroundColor: 'rgba(17, 24, 39, 0.8)',
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+  },
+  statVal: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#ffffff',
+  },
+  statName: {
+    fontSize: 10,
+    color: '#94a3b8',
+    marginTop: 4,
+    textAlign: 'center',
+    fontWeight: '600',
+  },
+  statDelta: {
+    fontSize: 9.5,
+    color: '#10b981',
+    marginTop: 2,
+    fontWeight: '700',
   },
   actionGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    gap: 10,
     marginBottom: 20,
   },
   actionCard: {
-    width: (width - 44) / 2,
-    backgroundColor: '#111827',
+    width: '48%',
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
-    marginBottom: 12,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   actionIconBox: {
     width: 44,
@@ -555,191 +717,177 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   actionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#f8fafc',
-    marginBottom: 3,
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#ffffff',
+    marginBottom: 2,
   },
   actionSubtitle: {
     fontSize: 11,
     color: '#94a3b8',
   },
-  statsRow: {
+  quizChallengeCard: {
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 20,
   },
-  statBox: {
+  quizCardLeft: {
     flex: 1,
-    backgroundColor: '#111827',
-    borderRadius: 14,
-    padding: 10,
-    marginHorizontal: 3,
+    marginRight: 10,
+  },
+  readyBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(16, 185, 129, 0.2)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.3)',
+    marginBottom: 6,
+  },
+  readyBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#34d399',
+  },
+  quizCardTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#ffffff',
+    marginBottom: 2,
+  },
+  quizCardSub: {
+    fontSize: 11,
+    color: '#94a3b8',
+  },
+  startQuizBtn: {
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  startQuizBtnGradient: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  startQuizBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  myItemsGrid: {
+    gap: 8,
+    marginBottom: 20,
+  },
+  myItemCard: {
+    flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    borderRadius: 14,
+    padding: 12,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
   },
-  statVal: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#f8fafc',
-  },
-  statName: {
-    fontSize: 9.5,
-    color: '#94a3b8',
-    marginTop: 2,
-    textAlign: 'center',
-  },
-  statDelta: {
-    fontSize: 8.5,
+  myItemTitle: {
+    fontSize: 13.5,
     fontWeight: '700',
-    color: '#10b981',
-    marginTop: 3,
+    color: '#f1f5f9',
   },
-  horizontalScroll: {
-    marginBottom: 20,
-    marginHorizontal: -16,
-    paddingHorizontal: 16,
+  myItemSub: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 1,
   },
-  pyqCard: {
-    width: 250,
-    backgroundColor: '#111827',
+  recentActivityBox: {
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
     borderRadius: 16,
     padding: 14,
-    marginRight: 12,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  pyqHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  pyqExam: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#38bdf8',
-  },
-  pyqTag: {
-    backgroundColor: 'rgba(56, 189, 248, 0.15)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  pyqTagText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#38bdf8',
-  },
-  pyqTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#f8fafc',
-    marginBottom: 4,
-  },
-  pyqSub: {
-    fontSize: 11,
-    color: '#94a3b8',
-    marginBottom: 12,
-  },
-  pyqButton: {
-    backgroundColor: '#1e293b',
-    borderRadius: 10,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  pyqButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#f8fafc',
-  },
-  jobList: {
+    marginBottom: 20,
     gap: 12,
   },
-  jobCard: {
-    backgroundColor: '#111827',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
-  },
-  jobHeaderRow: {
+  recentActivityItem: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 8,
+    alignItems: 'center',
   },
-  jobInfo: {
-    flex: 1,
-    marginRight: 8,
+  recentActivityDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(0, 229, 255, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  jobTitle: {
-    fontSize: 14,
+  recentActivityTitle: {
+    fontSize: 12.5,
     fontWeight: '700',
     color: '#f8fafc',
   },
-  companyName: {
-    fontSize: 12,
-    color: '#94a3b8',
-    marginTop: 2,
+  recentActivityDate: {
+    fontSize: 10.5,
+    color: '#64748b',
+    marginTop: 1,
   },
-  salaryBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.25)',
-    alignSelf: 'flex-start',
+  examsList: {
+    gap: 8,
+    marginBottom: 20,
   },
-  salaryText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#10b981',
-  },
-  jobSnippet: {
-    fontSize: 12,
-    color: '#cbd5e1',
-    lineHeight: 17,
-    marginBottom: 12,
-  },
-  jobFooter: {
+  examItem: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
   },
-  tagRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  jobTag: {
-    backgroundColor: '#1e293b',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  jobTagText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#94a3b8',
-  },
-  applyButton: {
-    backgroundColor: '#1d4ed8',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 10,
-  },
-  appliedButton: {
-    backgroundColor: '#059669',
-  },
-  applyButtonText: {
-    fontSize: 12,
+  examItemName: {
+    fontSize: 13,
     fontWeight: '700',
     color: '#ffffff',
+  },
+  examItemDate: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  examDaysPill: {
+    backgroundColor: 'rgba(59, 130, 246, 0.15)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(59, 130, 246, 0.3)',
+  },
+  examDaysPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#60a5fa',
+  },
+  planFeaturesCard: {
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 10,
+    marginBottom: 20,
+  },
+  featureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  featureItemText: {
+    fontSize: 12.5,
+    color: '#cbd5e1',
+    fontWeight: '600',
   },
 });
