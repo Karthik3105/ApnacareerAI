@@ -110,19 +110,27 @@ class QuizService {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: body.toString(),
-      redirect: 'manual',
     });
 
-    // The backend redirects to /quiz/<id>/generating
+    const html = await res.text();
     let quizId = 0;
-    const location = res.headers.get('location') || '';
-    const match = location.match(/\/quiz\/(\d+)\/generating/);
-    if (match) {
-      quizId = parseInt(match[1], 10);
-    } else {
-      // If it followed the redirect or returned the URL
-      const text = await res.text();
-      const textMatch = text.match(/\/quiz\/(\d+)\/generating/) || text.match(/\/quiz\/(\d+)\/take/);
+
+    // 1. Check res.url (when fetch follows redirect to /quiz/<id>/generating)
+    const urlMatch = (res.url || '').match(/\/quiz\/(\d+)/);
+    if (urlMatch) {
+      quizId = parseInt(urlMatch[1], 10);
+    }
+
+    // 2. Check location header
+    if (!quizId) {
+      const location = res.headers.get('location') || '';
+      const match = location.match(/\/quiz\/(\d+)/);
+      if (match) quizId = parseInt(match[1], 10);
+    }
+
+    // 3. Check HTML content
+    if (!quizId) {
+      const textMatch = html.match(/\/quiz\/(\d+)\/(?:status|take|generating)/);
       if (textMatch) {
         quizId = parseInt(textMatch[1], 10);
       }
@@ -238,7 +246,6 @@ class QuizService {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: body.toString(),
-      redirect: 'manual',
     });
   }
 

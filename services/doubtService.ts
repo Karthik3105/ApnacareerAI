@@ -24,7 +24,7 @@ class DoubtService {
     subject: string,
     question: string,
     language: string = 'English'
-  ): Promise<{ doubtId: number }> {
+  ): Promise<{ doubtId: number; solution?: DoubtSolution }> {
     const body = new URLSearchParams();
     body.append('exam_type', examType);
     body.append('subject', subject);
@@ -37,27 +37,53 @@ class DoubtService {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: body.toString(),
-      redirect: 'manual',
     });
 
+    const html = await res.text();
     let doubtId = 0;
-    const location = res.headers.get('location') || '';
-    const match = location.match(/\/doubts\/view\/(\d+)/);
-    if (match) {
-      doubtId = parseInt(match[1], 10);
-    } else {
-      const text = await res.text();
-      const textMatch = text.match(/\/doubts\/view\/(\d+)/);
-      if (textMatch) {
-        doubtId = parseInt(textMatch[1], 10);
-      }
+
+    // Check res.url
+    const urlMatch = (res.url || '').match(/\/doubts\/view\/(\d+)/);
+    if (urlMatch) {
+      doubtId = parseInt(urlMatch[1], 10);
     }
 
+    // Check location header
     if (!doubtId) {
-      throw new Error('AI was unable to solve this doubt. Please ensure you are logged in and question is descriptive.');
+      const location = res.headers.get('location') || '';
+      const locMatch = location.match(/\/doubts\/view\/(\d+)/);
+      if (locMatch) doubtId = parseInt(locMatch[1], 10);
     }
 
-    return { doubtId };
+    // Check HTML content
+    if (!doubtId) {
+      const htmlMatch = html.match(/\/doubts\/(?:view|export)\/(\d+)/);
+      if (htmlMatch) doubtId = parseInt(htmlMatch[1], 10);
+    }
+
+    // Parse solution directly from response if present
+    let solution: DoubtSolution | undefined;
+    const jsonMatch = html.match(/<script\s+id="doubt-data"\s+type="application\/json">\s*([\s\S]*?)\s*<\/script>/i);
+    if (jsonMatch && jsonMatch[1]) {
+      try {
+        const data = JSON.parse(jsonMatch[1]);
+        solution = {
+          id: doubtId || Date.now(),
+          question: data.question || question,
+          answer: data.answer || '',
+          subject: data.subject || subject,
+          examType: data.exam_type || examType,
+        };
+      } catch (e) {}
+    }
+
+    if (!doubtId && !solution) {
+      const alertMatch = html.match(/alert-danger[^>]*>([^<]+)/i);
+      const errMsg = alertMatch ? alertMatch[1].trim() : 'AI Model could not solve this doubt. Please make the question more descriptive.';
+      throw new Error(errMsg);
+    }
+
+    return { doubtId: doubtId || (solution ? solution.id : 1), solution };
   }
 
   // 2. Fetch the solved doubt with detailed explanation and formulas

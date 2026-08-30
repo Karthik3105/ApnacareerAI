@@ -63,14 +63,18 @@ export default function DoubtsScreen() {
 
     try {
       setIsSolving(true);
-      const { doubtId } = await doubtService.askDoubt(
+      const res = await doubtService.askDoubt(
         selectedExam,
         selectedSubject,
         questionText,
         language
       );
-      const solution = await doubtService.fetchDoubtSolution(doubtId);
-      setActiveSolution(solution);
+      if (res.solution) {
+        setActiveSolution(res.solution);
+      } else {
+        const solution = await doubtService.fetchDoubtSolution(res.doubtId);
+        setActiveSolution(solution);
+      }
       setQuestionText('');
       loadHistory();
     } catch (e: any) {
