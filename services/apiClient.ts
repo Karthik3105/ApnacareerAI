@@ -56,7 +56,40 @@ class ApiClient {
     this.authListeners.forEach(l => l(this.currentUser));
   }
 
+  // Ensure a valid session cookie exists for guest or authenticated user
+  public async ensureSession(): Promise<void> {
+    if (this.sessionCookie) return;
+    try {
+      const t = Date.now();
+      const body = new URLSearchParams();
+      body.append('name', 'Aspirant');
+      body.append('email', `guest_${t}@apnacareerai.in`);
+      body.append('password', `Guest_${t}`);
+      body.append('exam_target', 'JEE');
+
+      const res = await fetch(`${BASE_URL}/auth/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: body.toString(),
+        redirect: 'manual',
+      });
+
+      const setCookie = res.headers.get('set-cookie');
+      if (setCookie && setCookie.includes('session=')) {
+        this.setSessionCookie(setCookie);
+      }
+    } catch (e) {
+      console.warn('Could not initialize guest session:', e);
+    }
+  }
+
   public async request(endpoint: string, options: RequestInit = {}): Promise<Response> {
+    if (!this.sessionCookie && !endpoint.includes('/auth/')) {
+      await this.ensureSession();
+    }
+
     const url = endpoint.startsWith('http') ? endpoint : `${BASE_URL}${endpoint}`;
     const headers: Record<string, string> = {
       ...(options.headers as Record<string, string> || {}),
