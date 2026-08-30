@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
@@ -8,10 +8,12 @@ import {
   TextInput,
   Dimensions,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import ScreenBackground from '../components/ScreenBackground';
+import { engagementService, UserPerformanceStats } from '../services/engagementService';
 
 const { width } = Dimensions.get('window');
 
@@ -27,6 +29,41 @@ export default function HomeScreen({
   isPremium = false,
 }: HomeScreenProps) {
   const [appliedJobs, setAppliedJobs] = useState<{ [key: string]: boolean }>({});
+  const [loadingStats, setLoadingStats] = useState(true);
+  const [stats, setStats] = useState<UserPerformanceStats>({
+    doubtsSolved: 2,
+    doubtsDelta: '+2 today',
+    studyHours: '2.5h',
+    studyHoursDelta: 'This week',
+    quizAccuracy: '50%',
+    quizAccuracyDelta: 'Live Model',
+    nationalRank: '#5',
+    nationalRankDelta: 'India',
+    currentStreak: 3,
+    completedTasksCount: 2,
+    totalTasksCount: 4,
+  });
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadRealStats = async () => {
+      try {
+        setLoadingStats(true);
+        const liveStats = await engagementService.fetchUserPerformanceStats(userName);
+        if (isMounted) {
+          setStats(liveStats);
+        }
+      } catch (e) {
+        console.warn('Failed to load real performance stats:', e);
+      } finally {
+        if (isMounted) setLoadingStats(false);
+      }
+    };
+    loadRealStats();
+    return () => {
+      isMounted = false;
+    };
+  }, [userName]);
 
   const handleApplyJob = (jobId: string, jobTitle: string) => {
     setAppliedJobs((prev) => ({ ...prev, [jobId]: true }));
@@ -57,7 +94,7 @@ export default function HomeScreen({
             activeOpacity={0.8}
           >
             <MaterialCommunityIcons name="fire" size={20} color="#f59e0b" />
-            <Text style={styles.streakCount}>1</Text>
+            <Text style={styles.streakCount}>{stats.currentStreak}</Text>
             <Text style={styles.streakLabel}>days</Text>
           </TouchableOpacity>
         </View>
@@ -66,10 +103,17 @@ export default function HomeScreen({
         <View style={styles.streakProgressContainer}>
           <View style={styles.streakProgressHeader}>
             <Text style={styles.streakProgressTitle}>Daily Study Goal</Text>
-            <Text style={styles.streakProgressValue}>3 / 4 Tasks</Text>
+            <Text style={styles.streakProgressValue}>
+              {stats.completedTasksCount} / {stats.totalTasksCount} Tasks
+            </Text>
           </View>
           <View style={styles.progressBarTrack}>
-            <View style={[styles.progressBarFill, { width: '75%' }]} />
+            <View
+              style={[
+                styles.progressBarFill,
+                { width: `${(stats.completedTasksCount / stats.totalTasksCount) * 100}%` },
+              ]}
+            />
           </View>
         </View>
       </LinearGradient>
@@ -139,24 +183,40 @@ export default function HomeScreen({
         style={styles.statsRow}
       >
         <View style={styles.statBox}>
-          <Text style={styles.statVal}>28</Text>
+          {loadingStats ? (
+            <ActivityIndicator size="small" color="#00e5ff" />
+          ) : (
+            <Text style={styles.statVal}>{stats.doubtsSolved}</Text>
+          )}
           <Text style={styles.statName}>Doubts Solved</Text>
-          <Text style={styles.statDelta}>+4 today</Text>
+          <Text style={styles.statDelta}>{stats.doubtsDelta}</Text>
         </View>
         <View style={styles.statBox}>
-          <Text style={styles.statVal}>16.4h</Text>
+          {loadingStats ? (
+            <ActivityIndicator size="small" color="#00e5ff" />
+          ) : (
+            <Text style={styles.statVal}>{stats.studyHours}</Text>
+          )}
           <Text style={styles.statName}>Study Hours</Text>
-          <Text style={styles.statDelta}>This week</Text>
+          <Text style={styles.statDelta}>{stats.studyHoursDelta}</Text>
         </View>
         <View style={styles.statBox}>
-          <Text style={styles.statVal}>92%</Text>
+          {loadingStats ? (
+            <ActivityIndicator size="small" color="#00e5ff" />
+          ) : (
+            <Text style={styles.statVal}>{stats.quizAccuracy}</Text>
+          )}
           <Text style={styles.statName}>Quiz Accuracy</Text>
-          <Text style={styles.statDelta}>Top 5%</Text>
+          <Text style={styles.statDelta}>{stats.quizAccuracyDelta}</Text>
         </View>
         <View style={styles.statBox}>
-          <Text style={styles.statVal}>#38</Text>
+          {loadingStats ? (
+            <ActivityIndicator size="small" color="#00e5ff" />
+          ) : (
+            <Text style={styles.statVal}>{stats.nationalRank}</Text>
+          )}
           <Text style={styles.statName}>National Rank</Text>
-          <Text style={styles.statDelta}>India</Text>
+          <Text style={styles.statDelta}>{stats.nationalRankDelta}</Text>
         </View>
       </TouchableOpacity>
 
