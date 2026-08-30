@@ -51,11 +51,15 @@ export default function HomeScreen({
             </View>
             <Text style={styles.targetExamText}>Target: JEE & Tech Careers 2025</Text>
           </View>
-          <View style={styles.streakBadge}>
+          <TouchableOpacity
+            style={styles.streakBadge}
+            onPress={() => onNavigateTab('streak')}
+            activeOpacity={0.8}
+          >
             <MaterialCommunityIcons name="fire" size={20} color="#f59e0b" />
-            <Text style={styles.streakCount}>5</Text>
+            <Text style={styles.streakCount}>1</Text>
             <Text style={styles.streakLabel}>days</Text>
-          </View>
+          </TouchableOpacity>
         </View>
 
         {/* Streak Goal Progress */}
@@ -123,8 +127,17 @@ export default function HomeScreen({
       </View>
 
       {/* Real-Time Learning Stats */}
-      <Text style={styles.sectionHeader}>Your Learning Performance</Text>
-      <View style={styles.statsRow}>
+      <View style={styles.sectionTitleRow}>
+        <Text style={styles.sectionHeader}>Your Learning Performance</Text>
+        <TouchableOpacity onPress={() => onNavigateTab('analytics')}>
+          <Text style={styles.viewAllText}>View Analytics ›</Text>
+        </TouchableOpacity>
+      </View>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => onNavigateTab('analytics')}
+        style={styles.statsRow}
+      >
         <View style={styles.statBox}>
           <Text style={styles.statVal}>28</Text>
           <Text style={styles.statName}>Doubts Solved</Text>
@@ -145,6 +158,60 @@ export default function HomeScreen({
           <Text style={styles.statName}>National Rank</Text>
           <Text style={styles.statDelta}>India</Text>
         </View>
+      </TouchableOpacity>
+
+      {/* Engagement & Study Tools */}
+      <View style={styles.sectionTitleRow}>
+        <Text style={styles.sectionHeader}>Engagement & Study Tools</Text>
+      </View>
+      <View style={styles.actionGrid}>
+        <TouchableOpacity
+          style={styles.actionCard}
+          activeOpacity={0.8}
+          onPress={() => onNavigateTab('streak')}
+        >
+          <LinearGradient colors={['rgba(245, 158, 11, 0.2)', 'rgba(245, 158, 11, 0.05)']} style={styles.actionIconBox}>
+            <MaterialCommunityIcons name="fire" size={24} color="#f59e0b" />
+          </LinearGradient>
+          <Text style={styles.actionTitle}>My Streak</Text>
+          <Text style={styles.actionSubtitle}>Daily rewards & check-in</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.actionCard}
+          activeOpacity={0.8}
+          onPress={() => onNavigateTab('notes')}
+        >
+          <LinearGradient colors={['rgba(59, 130, 246, 0.2)', 'rgba(59, 130, 246, 0.05)']} style={styles.actionIconBox}>
+            <Ionicons name="bookmark" size={24} color="#3b82f6" />
+          </LinearGradient>
+          <Text style={styles.actionTitle}>Study Notes</Text>
+          <Text style={styles.actionSubtitle}>Formulas & bookmarks</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.actionCard}
+          activeOpacity={0.8}
+          onPress={() => onNavigateTab('analytics')}
+        >
+          <LinearGradient colors={['rgba(0, 229, 255, 0.2)', 'rgba(0, 229, 255, 0.05)']} style={styles.actionIconBox}>
+            <Ionicons name="bar-chart" size={24} color="#00e5ff" />
+          </LinearGradient>
+          <Text style={styles.actionTitle}>Analytics</Text>
+          <Text style={styles.actionSubtitle}>Accuracy & readiness</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.actionCard}
+          activeOpacity={0.8}
+          onPress={() => onNavigateTab('leaderboard')}
+        >
+          <LinearGradient colors={['rgba(234, 179, 8, 0.2)', 'rgba(234, 179, 8, 0.05)']} style={styles.actionIconBox}>
+            <Ionicons name="trophy" size={24} color="#eab308" />
+          </LinearGradient>
+          <Text style={styles.actionTitle}>Leaderboard</Text>
+          <Text style={styles.actionSubtitle}>All India rankings</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Recommended Practice Papers */}
