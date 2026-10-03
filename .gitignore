@@ -21,7 +21,15 @@ android/.idea/
 *.apk
 *.aab
 resize_images.ps1
+scratch/
+scratch*.js
+truncate.ps1
+dashboard.html
+android/react-settings-plugin/bin/
+android/react-settings-plugin/build/
+android/react-settings-plugin/.gradle/
 
 # OS files
 .DS_Store
 Thumbs.db
+

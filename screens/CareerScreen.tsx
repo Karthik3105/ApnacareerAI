@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
+  BackHandler,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -86,8 +87,6 @@ interface CareerScreenProps {
 }
 
 export default function CareerScreen({ onNavigateTab }: CareerScreenProps = {}) {
-  const [activeTab, setActiveTab] = useState('resume');
-
   // Resume Form States
   const [fullName, setFullName] = useState('Karthik Kumar');
   const [email, setEmail] = useState('karthik@example.com');
@@ -176,36 +175,18 @@ export default function CareerScreen({ onNavigateTab }: CareerScreenProps = {}) 
   return (
     <ScreenBackground style={styles.container}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      {/* Top Segment Switcher */}
-      <View style={styles.segmentBar}>
-        {CAREER_TABS.map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <TouchableOpacity
-              key={tab.id}
-              onPress={() => setActiveTab(tab.id)}
-              style={[styles.segmentButton, active && styles.segmentButtonActive]}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name={tab.icon as any}
-                size={16}
-                color={active ? '#ffffff' : '#94a3b8'}
-                style={{ marginRight: 4 }}
-              />
-              <Text style={[styles.segmentButtonText, active && styles.segmentButtonTextActive]}>
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+        {/* Header */}
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>AI Resume Builder</Text>
+          <Text style={styles.headerSub}>
+            Build ATS-optimized 95%+ resumes with one-click export (.docx)
+          </Text>
+        </View>
 
-      {/* TAB 1: ATS RESUME BUILDER */}
-      {activeTab === 'resume' && (
+        {/* ATS RESUME BUILDER */}
         <View style={styles.tabContent}>
           {/* ATS Score Gauge Card */}
-          <LinearGradient colors={['#111827', '#0f172a']} style={styles.scoreCard}>
+            <LinearGradient colors={['#111827', '#0f172a']} style={styles.scoreCard}>
             <View style={styles.scoreHeader}>
               <View>
                 <Text style={styles.scoreCardTitle}>ATS Compatibility Score</Text>
@@ -399,108 +380,6 @@ export default function CareerScreen({ onNavigateTab }: CareerScreenProps = {}) 
             </TouchableOpacity>
           </View>
         </View>
-      )}
-
-      {/* TAB 2: JOB SEARCH */}
-      {activeTab === 'jobs' && (
-        <View style={styles.tabContent}>
-          {/* Search Box */}
-          <View style={styles.searchContainer}>
-            <Ionicons name="search" size={18} color="#94a3b8" style={{ marginRight: 8 }} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search role, skills, or company..."
-              placeholderTextColor="#64748b"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')}>
-                <Ionicons name="close-circle" size={18} color="#94a3b8" />
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {/* Job Results */}
-          <Text style={styles.sectionHeader}>
-            Recommended Opportunities ({filteredJobs.length})
-          </Text>
-
-          <View style={styles.jobsList}>
-            {filteredJobs.map((job) => {
-              const applied = appliedMap[job.id];
-              return (
-                <View key={job.id} style={styles.jobCard}>
-                  <View style={styles.jobTopRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.jobRoleTitle}>{job.title}</Text>
-                      <Text style={styles.jobCompanySub}>{job.company}</Text>
-                    </View>
-                    <View style={styles.matchBadge}>
-                      <Text style={styles.matchBadgeText}>{job.match} ATS</Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.jobDetailsRow}>
-                    <View style={styles.jobMetaItem}>
-                      <Ionicons name="location-outline" size={13} color="#94a3b8" />
-                      <Text style={styles.jobMetaText}>{job.location}</Text>
-                    </View>
-                    <View style={styles.jobMetaItem}>
-                      <Ionicons name="cash-outline" size={13} color="#10b981" />
-                      <Text style={[styles.jobMetaText, { color: '#10b981', fontWeight: '700' }]}>
-                        {job.salary}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.jobSkillsRow}>
-                    {job.tags.map((tag) => (
-                      <View key={tag} style={styles.skillTag}>
-                        <Text style={styles.skillTagText}>{tag}</Text>
-                      </View>
-                    ))}
-                  </View>
-
-                  <TouchableOpacity
-                    style={[styles.applyBtn, applied && styles.appliedBtn]}
-                    disabled={applied}
-                    onPress={() => handleApply(job)}
-                  >
-                    <Text style={styles.applyBtnText}>
-                      {applied ? 'Applied Successfully ✓' : '1-Click Quick Apply'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              );
-            })}
-          </View>
-        </View>
-      )}
-
-      {/* TAB 3: INTERVIEW PREP */}
-      {activeTab === 'interview' && (
-        <View style={styles.tabContent}>
-          <Text style={styles.sectionHeader}>AI Mock Interview Prep</Text>
-          <Text style={styles.sectionSub}>Top questions asked at Tier-1 companies with AI model answers</Text>
-
-          <View style={styles.interviewList}>
-            {INTERVIEW_QUESTIONS.map((item, idx) => (
-              <View key={idx} style={styles.interviewCard}>
-                <View style={styles.interviewRoleBadge}>
-                  <Text style={styles.interviewRoleText}>{item.role}</Text>
-                </View>
-                <Text style={styles.interviewQText}>Q: {item.q}</Text>
-                <View style={styles.interviewAnswerBox}>
-                  <Text style={styles.interviewAnswerHeader}>AI Model Answer:</Text>
-                  <Text style={styles.interviewAnswerText}>{item.a}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
-      )}
-
       <View style={{ height: 32 }} />
       </ScrollView>
     </ScreenBackground>
@@ -514,7 +393,23 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
+    paddingTop: 84,
     paddingBottom: 28,
+  },
+  header: {
+    marginBottom: 18,
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#ffffff',
+    letterSpacing: -0.5,
+  },
+  headerSub: {
+    fontSize: 12.5,
+    color: '#94a3b8',
+    marginTop: 4,
+    lineHeight: 18,
   },
   segmentBar: {
     flexDirection: 'row',
@@ -542,6 +437,35 @@ const styles = StyleSheet.create({
     color: '#94a3b8',
   },
   segmentButtonTextActive: {
+    color: '#ffffff',
+    fontWeight: '700',
+  },
+  tabHeaderRow: {
+    flexDirection: 'row',
+    backgroundColor: '#111827',
+    borderRadius: 14,
+    padding: 4,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  tabButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  tabButtonActive: {
+    backgroundColor: '#1d4ed8',
+  },
+  tabButtonText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#94a3b8',
+  },
+  tabButtonTextActive: {
     color: '#ffffff',
     fontWeight: '700',
   },

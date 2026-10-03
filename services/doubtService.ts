@@ -77,10 +77,33 @@ class DoubtService {
       } catch (e) {}
     }
 
+    // Fallback: Extract raw HTML solution if redirect failed
+    if (!solution && (html.includes('solution-content') || html.includes('markdown-body'))) {
+      const aMatch = html.match(/<div[^>]*id="solution-content"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/i) ||
+                     html.match(/<div[^>]*markdown-body[^>]*>([\s\S]*?)<\/div>\s*<\/div>/i) ||
+                     html.match(/<div[^>]*class="[^"]*solution[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+      if (aMatch) {
+        const extractedAns = aMatch[1].replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<[^>]+>/g, '').trim();
+        solution = {
+          id: doubtId || Date.now(),
+          question: question,
+          answer: extractedAns,
+          subject: subject,
+          examType: examType,
+        };
+      }
+    }
+
     if (!doubtId && !solution) {
-      const alertMatch = html.match(/alert-danger[^>]*>([^<]+)/i);
-      const errMsg = alertMatch ? alertMatch[1].trim() : 'AI Model could not solve this doubt. Please make the question more descriptive.';
-      throw new Error(errMsg);
+      if (html.toLowerCase().includes('plans & pricing') || html.toLowerCase().includes('/pricing')) {
+        throw new Error('You have reached your daily doubt limit. Please upgrade your plan on ApnaCareerAI to ask more questions.');
+      } else if (html.toLowerCase().includes('login') || html.toLowerCase().includes('sign in')) {
+        throw new Error('Session expired. Please log in again.');
+      } else {
+        const alertMatch = html.match(/alert-danger[^>]*>([^<]+)/i);
+        const errMsg = alertMatch ? alertMatch[1].trim() : 'AI Model could not solve this doubt. Please make the question more descriptive.';
+        throw new Error(errMsg);
+      }
     }
 
     return { doubtId: doubtId || (solution ? solution.id : 1), solution };

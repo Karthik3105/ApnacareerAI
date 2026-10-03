@@ -59,32 +59,39 @@ class ResumeService {
         'Content-Type': 'application/x-www-form-urlencoded',
       },
       body: body.toString(),
+      redirect: 'manual', // Prevent auto-follow to preserve manual Cookie header
     });
 
-    const html = await res.text();
     let resumeId = 0;
-
-    // 1. Check res.url (when fetch follows redirect to /resume/preview/<id>)
-    const urlMatch = (res.url || '').match(/\/resume\/preview\/(\d+)/);
-    if (urlMatch) {
-      resumeId = parseInt(urlMatch[1], 10);
-    }
-
-    // 2. Check HTML content for download or preview link
-    if (!resumeId) {
+    
+    // Check if it's a redirect
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get('location') || '';
+      const match = location.match(/\/resume\/preview\/(\d+)/);
+      if (match) {
+        resumeId = parseInt(match[1], 10);
+      }
+    } else {
+      // If it returned 200 OK, parse the HTML
+      const html = await res.text();
       const dlMatch = html.match(/\/resume\/download\/(\d+)/) || html.match(/\/resume\/preview\/(\d+)/);
       if (dlMatch) {
         resumeId = parseInt(dlMatch[1], 10);
+      } else {
+        // Check for validation errors
+        const errMatch = html.match(/alert-danger[^>]*>([^<]+)/i);
+        if (errMatch) {
+          throw new Error(errMatch[1].trim());
+        } else if (html.includes('/auth/login')) {
+          throw new Error('Authentication lost. Please log in again.');
+        } else {
+           throw new Error('AI model could not process resume. Please ensure required fields (Name, Email, Phone) are filled.');
+        }
       }
     }
 
-    // 3. Check for validation errors if no resumeId
     if (!resumeId) {
-      const errMatch = html.match(/alert-danger[^>]*>([^<]+)/i);
-      const errMsg = errMatch
-        ? errMatch[1].trim()
-        : 'AI model could not process resume. Please ensure required fields (Name, Email, Phone) are filled.';
-      throw new Error(errMsg);
+       throw new Error('AI model could not process resume. Please ensure required fields (Name, Email, Phone) are filled.');
     }
 
     // 4. Download document from /resume/download/<resumeId> to local app cache

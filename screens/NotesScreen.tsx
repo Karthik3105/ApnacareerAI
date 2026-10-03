@@ -9,6 +9,7 @@ import {
   Modal,
   ActivityIndicator,
   Alert,
+  BackHandler,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -25,6 +26,26 @@ const COLOR_OPTIONS = [
 
 const TAG_FILTERS = ['All', 'Physics', 'Chemistry', 'Mathematics', 'Formulas', 'General'];
 
+const getCardBgColor = (col?: string) => {
+  if (!col) return '#1e293b';
+  const c = col.trim().toLowerCase();
+  if (
+    c === '#ffffff' ||
+    c === '#fff' ||
+    c === 'white' ||
+    c === '#f8fafc' ||
+    c === '#f1f5f9' ||
+    c === '#e2e8f0' ||
+    c.startsWith('#f') ||
+    c.startsWith('#e') ||
+    c.includes('255, 255, 255') ||
+    c === 'transparent'
+  ) {
+    return '#1e293b';
+  }
+  return col;
+};
+
 export default function NotesScreen() {
   const [notes, setNotes] = useState<NoteItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,6 +54,19 @@ export default function NotesScreen() {
 
   // Modal State for New Note
   const [modalVisible, setModalVisible] = useState(false);
+
+  // Dismiss modal on back press
+  useEffect(() => {
+    if (!modalVisible) return;
+
+    const onBackPress = () => {
+      setModalVisible(false);
+      return true;
+    };
+
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [modalVisible]);
   const [newTitle, setNewTitle] = useState('');
   const [newContent, setNewContent] = useState('');
   const [newTags, setNewTags] = useState('Physics, Formulas');
@@ -223,7 +257,7 @@ export default function NotesScreen() {
                 key={note.id}
                 style={[
                   styles.noteCard,
-                  { backgroundColor: note.color || '#1e293b' },
+                  { backgroundColor: getCardBgColor(note.color) },
                   note.isPinned && styles.noteCardPinned,
                 ]}
               >
@@ -278,7 +312,12 @@ export default function NotesScreen() {
       </ScrollView>
 
       {/* CREATE NEW NOTE MODAL */}
-      <Modal visible={modalVisible} animationType="slide" transparent>
+      <Modal
+        visible={modalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setModalVisible(false)}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
@@ -364,7 +403,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
-    paddingTop: 64,
+    paddingTop: 84,
     paddingBottom: 40,
   },
   headerRow: {

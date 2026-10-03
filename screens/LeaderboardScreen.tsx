@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   StyleSheet,
   View,
@@ -12,41 +12,74 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import ScreenBackground from '../components/ScreenBackground';
 import { engagementService, LeaderboardEntry } from '../services/engagementService';
+import { apiClient } from '../services/apiClient';
+import { WebView } from 'react-native-webview';
 
 export default function LeaderboardScreen() {
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([
-    { rank: 1, name: 'Krishna Agrawalla', streakDays: 13, badge: 'Silver', points: 13 },
-    { rank: 2, name: 'Anjali Shetty', streakDays: 11, badge: 'Silver', points: 12 },
-    { rank: 3, name: 'ApnaCareer', streakDays: 9, badge: 'Silver', points: 9 },
-    { rank: 4, name: 'ShubhraJyoti', streakDays: 9, badge: 'Silver', points: 9 },
-    { rank: 5, name: 'Karthik', streakDays: 3, badge: 'Bronze', points: 22 },
-    { rank: 6, name: 'Priya Sharma', streakDays: 7, badge: 'Bronze', points: 18 },
-    { rank: 7, name: 'Rahul Verma', streakDays: 6, badge: 'Bronze', points: 15 },
-  ]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [isLoggedIn, setIsLoggedIn] = useState(apiClient.getCurrentUser().isLoggedIn);
 
-  const loadData = async () => {
+  const [retryCount, setRetryCount] = useState(0);
+
+  const loadData = useCallback(async (isRefresh = false) => {
+    const user = apiClient.getCurrentUser();
+    setIsLoggedIn(user.isLoggedIn);
+    if (!user.isLoggedIn) {
+      setLoading(false);
+      setRefreshing(false);
+      setLeaderboard([]);
+      return;
+    }
+    if (!isRefresh) setLoading(true);
     try {
-      const entries = await engagementService.fetchLeaderboard();
-      if (entries && entries.length > 0) {
-        setLeaderboard(entries);
-      }
+      // Use getCachedLeaderboard so all screens share one fetch;
+      // stale cache is preserved on network hiccups
+      const entries = await engagementService.getCachedLeaderboard();
+      setLeaderboard(entries && entries.length > 0 ? entries : []);
     } catch (e) {
       console.warn('Error loading leaderboard:', e);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
-  }, []);
+    // Re-check when auth state changes (e.g. user logs in)
+    const unsub = apiClient.onAuthChange((user) => {
+      setIsLoggedIn(user.isLoggedIn);
+      if (user.isLoggedIn) {
+        engagementService.clearLeaderboardCache();
+        loadData();
+      } else {
+        setLeaderboard([]);
+      }
+    });
+    return unsub;
+  }, [loadData]);
+
+  // Auto-retry once after 2s if logged in but leaderboard came back empty
+  // (handles session refresh delay on first open)
+  useEffect(() => {
+    if (!loading && isLoggedIn && leaderboard.length === 0 && retryCount === 0) {
+      const timer = setTimeout(() => {
+        setRetryCount(1);
+        engagementService.clearLeaderboardCache();
+        loadData(true);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [loading, isLoggedIn, leaderboard.length, retryCount, loadData]);
 
   const onRefresh = () => {
     setRefreshing(true);
-    loadData();
+    setRetryCount(0);
+    // Clear cache so pull-to-refresh always fetches fresh data
+    engagementService.clearLeaderboardCache();
+    loadData(true);
   };
 
   const topThree = leaderboard.slice(0, 3);
@@ -60,7 +93,7 @@ export default function LeaderboardScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>All India Leaderboard</Text>
+          <Text style={styles.title}>Leaderboard</Text>
           <Text style={styles.subtitle}>Real-time rankings powered by ApnaCareerAI</Text>
         </View>
 
@@ -69,11 +102,19 @@ export default function LeaderboardScreen() {
             <ActivityIndicator size="large" color="#2563eb" />
             <Text style={styles.loadingText}>Fetching live rankings...</Text>
           </View>
+        ) : !isLoggedIn ? (
+          <View style={styles.centerBox}>
+            <Ionicons name="lock-closed-outline" size={54} color="#94a3b8" />
+            <Text style={styles.emptyText}>Login to view the Leaderboard</Text>
+            <Text style={styles.emptySubText}>
+              Sign in to see real-time national rankings and your position.
+            </Text>
+          </View>
         ) : leaderboard.length === 0 ? (
           <View style={styles.centerBox}>
             <Ionicons name="trophy-outline" size={54} color="#94a3b8" />
-            <Text style={styles.emptyText}>No rankings recorded yet today.</Text>
-            <TouchableOpacity style={styles.refreshBtn} onPress={loadData}>
+            <Text style={styles.emptyText}>No rankings available right now.</Text>
+            <TouchableOpacity style={styles.refreshBtn} onPress={() => loadData()}>
               <Text style={styles.refreshBtnText}>Refresh</Text>
             </TouchableOpacity>
           </View>
@@ -145,6 +186,59 @@ export default function LeaderboardScreen() {
           </>
         )}
       </ScrollView>
+
+      {/* Hidden WebView for 100% reliable cookie-synced data scraping */}
+      {isLoggedIn && (
+        <View style={{ width: 0, height: 0, opacity: 0, overflow: 'hidden' }}>
+          <WebView
+            source={{ uri: 'https://www.apnacareerai.in/engagement/leaderboard' }}
+            sharedCookiesEnabled={true}
+            thirdPartyCookiesEnabled={true}
+            javaScriptEnabled={true}
+            onMessage={(event) => {
+              try {
+                const data = JSON.parse(event.nativeEvent.data);
+                if (data.type === 'LEADERBOARD_DATA' && data.entries && data.entries.length > 0) {
+                  engagementService.setCachedLeaderboard(data.entries);
+                  setLeaderboard(data.entries);
+                  setLoading(false);
+                  setRefreshing(false);
+                }
+              } catch (e) {}
+            }}
+            injectedJavaScript={`
+              (function() {
+                setTimeout(function() {
+                  const entries = [];
+                  const trs = document.querySelectorAll('tbody tr');
+                  const curName = '${apiClient.getCurrentUser().name?.trim().toLowerCase() || ''}';
+                  
+                  trs.forEach((tr, i) => {
+                    const tds = Array.from(tr.querySelectorAll('td')).map(td => td.innerText.trim());
+                    if (tds.length >= 4) {
+                      const rank = parseInt(tds[0], 10) || (i + 1);
+                      const name = (tds[1] || '').replace(/\\s*You\\s*/gi, '').trim() || ('Aspirant #' + rank);
+                      const streakMatch = tds[2].match(/(\\d+)/);
+                      const streakDays = streakMatch ? parseInt(streakMatch[1], 10) : 0;
+                      const badge = tds[3] || (rank <= 3 ? 'Gold' : rank <= 10 ? 'Silver' : 'Bronze');
+                      const points = tds[4] ? parseInt(tds[4], 10) : streakDays * 10;
+                      
+                      const isCurrentUser = tr.className.includes('current-user-row') || 
+                                            tr.className.includes('bg-primary') ||
+                                            tr.innerHTML.includes('>You<') ||
+                                            (!!curName && curName !== 'aspirant' && name.toLowerCase() === curName.toLowerCase());
+                      
+                      entries.push({ rank, name, streakDays, badge, points, isCurrentUser });
+                    }
+                  });
+                  window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'LEADERBOARD_DATA', entries: entries }));
+                }, 1000); // Wait for potential dynamic rendering
+              })();
+              true;
+            `}
+          />
+        </View>
+      )}
     </ScreenBackground>
   );
 }
@@ -155,7 +249,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 16,
-    paddingTop: 64, // Leave room for floating drawer button
+    paddingTop: 84, // Leave ample room for floating drawer button
     paddingBottom: 40,
   },
   header: {
@@ -187,6 +281,14 @@ const styles = StyleSheet.create({
     color: '#94a3b8',
     fontSize: 15,
     fontWeight: '600',
+    textAlign: 'center',
+  },
+  emptySubText: {
+    marginTop: 8,
+    color: '#64748b',
+    fontSize: 13,
+    textAlign: 'center',
+    paddingHorizontal: 20,
   },
   refreshBtn: {
     marginTop: 16,

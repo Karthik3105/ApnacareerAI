@@ -1,6 +1,20 @@
-// PYQ Service connecting to authentic past year exam papers & AI solvers
+// PYQ Service connecting to authentic past year exam papers & ApnaCareerAI website backend
 import { apiClient } from './apiClient';
 import { doubtService } from './doubtService';
+
+export interface PYQStats {
+  totalQuestions: number;
+  examsCovered: number;
+  yearsRange: string;
+}
+
+export interface PYQPlanFeature {
+  feature: string;
+  freeText?: string;
+  proText?: string;
+  freeCheck?: boolean;
+  proCheck?: boolean;
+}
 
 export interface PYQQuestion {
   id: string;
@@ -14,6 +28,24 @@ export interface PYQQuestion {
   correctOption: string;
   explanation?: string;
 }
+
+export const PYQ_PLAN_FEATURES: PYQPlanFeature[] = [
+  {
+    feature: 'Question Preview',
+    freeText: 'First 10 Qs',
+    proText: 'Full Access',
+  },
+  {
+    feature: 'Interactive Answers',
+    freeCheck: true,
+    proCheck: true,
+  },
+  {
+    feature: 'PDF Download',
+    freeCheck: false,
+    proCheck: true,
+  },
+];
 
 export const OFFICIAL_PYQ_DATA: PYQQuestion[] = [
   // --- JEE MAIN 2024 ---
@@ -162,6 +194,55 @@ export const OFFICIAL_PYQ_DATA: PYQQuestion[] = [
 ];
 
 class PYQService {
+  /**
+   * Fetches real live stats directly from https://www.apnacareerai.in/pyq/
+   */
+  public async getLiveOverview(): Promise<PYQStats> {
+    try {
+      const res = await apiClient.request('/pyq/');
+      if (res.status === 200) {
+        const html = await res.text();
+
+        // Parse Total Questions
+        let totalQuestions = 0;
+        const totalMatch = html.match(/class="display-5[^"]*text-primary[^"]*">([^<]+)<\/h3>\s*<p[^>]*>Total Questions/i);
+        if (totalMatch) {
+          totalQuestions = parseInt(totalMatch[1].trim(), 10) || 0;
+        }
+
+        // Parse Exams Covered
+        let examsCovered = 0;
+        const examsMatch = html.match(/class="display-5[^"]*text-success[^"]*">([^<]+)<\/h3>\s*<p[^>]*>Exams Covered/i);
+        if (examsMatch) {
+          examsCovered = parseInt(examsMatch[1].trim(), 10) || 0;
+        }
+
+        // Parse Years Range
+        let yearsRange = '0 Years ( - )';
+        const yearsMatch = html.match(/class="display-5[^"]*text-info[^"]*">([^<]+)<\/h3>\s*<p[^>]*>Years\s*\(([^\)]*)\)/i);
+        if (yearsMatch) {
+          const numYears = yearsMatch[1].trim();
+          const range = yearsMatch[2].trim();
+          yearsRange = `${numYears} Years (${range ? ' ' + range + ' ' : ' - '})`;
+        }
+
+        return {
+          totalQuestions,
+          examsCovered,
+          yearsRange,
+        };
+      }
+    } catch (e) {
+      console.warn('Could not fetch live PYQ stats, using fallback:', e);
+    }
+
+    return {
+      totalQuestions: 0,
+      examsCovered: 0,
+      yearsRange: '0 Years ( - )',
+    };
+  }
+
   /**
    * Fetch PYQ questions with optional filters (Exam, Year, Subject)
    */

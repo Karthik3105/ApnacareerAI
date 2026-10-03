@@ -1,5 +1,7 @@
 // Engagement Service for Live Leaderboard, Streaks, Notes & Analytics from https://www.apnacareerai.in
 import { apiClient } from './apiClient';
+import { quizService } from './quizService';
+import { jobService } from './jobService';
 
 export interface LeaderboardEntry {
   rank: number;
@@ -58,15 +60,78 @@ export interface AnalyticsData {
 }
 
 class EngagementService {
+  // ===================== LEADERBOARD CACHE (shared across screens) =====================
+  // All screens (Dashboard, Streak) read from this single cache so streak/rank always matches
+  private _lbCache: LeaderboardEntry[] | null = null;
+  private _lbCacheTime: number = 0;
+  private static LB_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+  public async getCachedLeaderboard(): Promise<LeaderboardEntry[]> {
+    const now = Date.now();
+    if (this._lbCache && (now - this._lbCacheTime) < EngagementService.LB_TTL_MS) {
+      return this._lbCache;
+    }
+    const fresh = await this.fetchLeaderboard();
+    if (fresh.length > 0) {
+      this._lbCache = fresh;
+      this._lbCacheTime = now;
+    } else if (this._lbCache) {
+      // Keep stale cache if fresh fetch returned nothing (e.g. network hiccup)
+      return this._lbCache;
+    }
+    return fresh;
+  }
+
+  public clearLeaderboardCache() {
+    this._lbCache = null;
+    this._lbCacheTime = 0;
+  }
+
+  public setCachedLeaderboard(entries: LeaderboardEntry[]) {
+    this._lbCache = entries;
+    this._lbCacheTime = Date.now();
+  }
+
   // ===================== 1. LIVE LEADERBOARD =====================
-  public async fetchLeaderboard(): Promise<LeaderboardEntry[]> {
+  public async fetchLeaderboard(isRetry = false): Promise<LeaderboardEntry[]> {
     try {
       await apiClient.ensureSession();
+
+      // Check if user is logged in before attempting fetch
+      const curUser = apiClient.getCurrentUser();
+      if (!curUser.isLoggedIn) {
+        return [];
+      }
+
       const res = await apiClient.request('/engagement/leaderboard');
       const html = await res.text();
 
+      // Detect login redirect — server returns the login page when session is invalid
+      const isLoginRedirect =
+        html.includes('action="/auth/login"') ||
+        html.includes('Login to your ApnaCareerAI account') ||
+        html.includes('/auth/login?next=') ||
+        (html.includes('Welcome Back') && html.includes('form method="POST"'));
+
+      if (isLoginRedirect) {
+        if (!isRetry) {
+          // Session expired — drop stale session= cookie and re-establish via remember_token
+          // (same as what the browser does automatically)
+          console.warn('fetchLeaderboard: session expired, forcing session refresh...');
+          await apiClient.forceRefreshSession();
+          return this.fetchLeaderboard(true); // retry with fresh session
+        }
+        // Second attempt also got login page — session truly expired, user needs to re-login
+        console.warn('fetchLeaderboard: session invalid after retry, returning empty.');
+        return [];
+      }
+
       const entries: LeaderboardEntry[] = [];
-      const tbodyMatch = html.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/i);
+      const curName = curUser?.name?.trim().toLowerCase();
+
+      // Try multiple tbody patterns — website may wrap in different containers
+      const tbodyMatch =
+        html.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/i);
 
       if (tbodyMatch) {
         const trs = tbodyMatch[1].match(/<tr[^>]*>([\s\S]*?)<\/tr>/gi) || [];
@@ -78,36 +143,78 @@ class EngagementService {
 
           if (tds.length >= 4) {
             const rank = parseInt(tds[0], 10) || i + 1;
-            const name = tds[1] || `Aspirant #${rank}`;
+            const name = tds[1]?.replace(/\s*You\s*/gi, '').trim() || `Aspirant #${rank}`;
             const streakMatch = tds[2].match(/(\d+)/);
             const streakDays = streakMatch ? parseInt(streakMatch[1], 10) : 0;
             const badge = tds[3] || (rank <= 3 ? 'Gold' : rank <= 10 ? 'Silver' : 'Bronze');
             const points = tds[4] ? parseInt(tds[4], 10) : streakDays * 10;
 
-            entries.push({ rank, name, streakDays, badge, points });
+            const isCurrentUser =
+              tr.includes('current-user-row') ||
+              tr.includes('badge bg-primary') ||
+              tr.includes('>You<') ||
+              (!!curName && curName !== 'aspirant' && name.toLowerCase() === curName.toLowerCase());
+
+            entries.push({ rank, name, streakDays, badge, points, isCurrentUser });
           }
         }
       }
 
-      if (entries.length > 0) {
-        return entries;
+      // Try alternative: leaderboard rows as divs (in case website changed structure)
+      if (entries.length === 0) {
+        const rowMatches = html.match(/class="[^"]*leaderboard[^"]*"[^>]*>([\s\S]*?)(?=class="[^"]*leaderboard|<\/div>\s*<\/div>)/gi) || [];
+        // Could be extended with more patterns if needed
       }
+
+      return entries;
     } catch (e) {
       console.warn('fetchLeaderboard network error:', e);
     }
+    return [];
+  }
 
-    return [
-      { rank: 1, name: 'Krishna Agrawalla', streakDays: 13, badge: 'Silver', points: 13 },
-      { rank: 2, name: 'Anjali Shetty', streakDays: 11, badge: 'Silver', points: 12 },
-      { rank: 3, name: 'ApnaCareer', streakDays: 9, badge: 'Silver', points: 9 },
-      { rank: 4, name: 'ShubhraJyoti', streakDays: 9, badge: 'Silver', points: 9 },
-      { rank: 5, name: 'Karthik', streakDays: 3, badge: 'Bronze', points: 22 },
-      { rank: 6, name: 'Priya Sharma', streakDays: 7, badge: 'Bronze', points: 18 },
-      { rank: 7, name: 'Rahul Verma', streakDays: 6, badge: 'Bronze', points: 15 },
-      { rank: 8, name: 'Aman Gupta', streakDays: 5, badge: 'Bronze', points: 14 },
-      { rank: 9, name: 'Sneha Patel', streakDays: 4, badge: 'Bronze', points: 11 },
-      { rank: 10, name: 'Rohan Mehra', streakDays: 4, badge: 'Bronze', points: 10 },
-    ];
+  public findUserInLeaderboard(entries: LeaderboardEntry[], targetUserName?: string): LeaderboardEntry | undefined {
+    if (!entries || entries.length === 0) return undefined;
+    const curUser = apiClient.getCurrentUser();
+    const rawTarget = (targetUserName || curUser.name || curUser.email.split('@')[0] || '').trim().toLowerCase();
+
+    if (!rawTarget || rawTarget === 'aspirant' || rawTarget.includes('guest')) return undefined;
+
+    // Normalizer function handles common transliterations:
+    // "Kaushik" <-> "Koushik" (ou <-> au)
+    // "Karthik" <-> "Kartik" (th <-> t)
+    const norm = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/ou/g, 'au')
+        .replace(/th/g, 't')
+        .replace(/[^a-z0-9]/g, '');
+
+    const targetNorm = norm(rawTarget);
+
+    // 1. Exact or normalized match (e.g. Kaushik matches Koushik rank 40)
+    for (const e of entries) {
+      const eNorm = norm(e.name);
+      if (eNorm === targetNorm) return e;
+      if (e.name.toLowerCase().trim() === rawTarget) return e;
+    }
+
+    // 2. Word-level match
+    for (const e of entries) {
+      const words = e.name.toLowerCase().split(/\s+/);
+      if (words.some((w) => norm(w) === targetNorm || w === rawTarget)) return e;
+    }
+
+    // 3. Current user row detected directly from server HTML
+    const current = entries.find((e) => e.isCurrentUser);
+    if (current) return current;
+
+    // 4. StartsWith on normalized string
+    const startsWith = entries.find((e) => norm(e.name).startsWith(targetNorm) || targetNorm.startsWith(norm(e.name)));
+    if (startsWith) return startsWith;
+
+    // 5. Includes on normalized string
+    return entries.find((e) => norm(e.name).includes(targetNorm) || targetNorm.includes(norm(e.name)));
   }
 
   // ===================== 2. STREAK & ENGAGEMENT =====================
@@ -136,45 +243,36 @@ class EngagementService {
     }
   }
 
-  public async fetchStreakDashboard(): Promise<StreakDashboardData> {
+  public async fetchStreakDashboard(targetUserName?: string): Promise<StreakDashboardData> {
     await apiClient.ensureSession();
-    try {
-      const res = await apiClient.request('/engagement/dashboard');
-      const html = await res.text();
 
-      // Current streak
-      const streakMatch = html.match(/style="font-size:\s*3rem[^>]*>[\s\S]*?(\d+)\s*<span/i) ||
-                          html.match(/(\d+)\s*<span[^>]*>Days<\/span>/i);
-      const currentStreak = streakMatch ? parseInt(streakMatch[1], 10) : 1;
+    // SINGLE SOURCE OF TRUTH: use the shared leaderboard cache.
+    // This guarantees the streak shown on Streak screen always equals the value in Leaderboard.
+    const buildResult = (streakDays: number, badge: string, points: number): StreakDashboardData => {
+      const todayIndex = (new Date().getDay() + 6) % 7; // Mon = 0
+      const currentStreak = Math.max(0, streakDays);
+      const longestStreak = Math.max(currentStreak, streakDays);
+      const totalActiveDays = Math.max(currentStreak, points || currentStreak);
 
-      // Longest streak
-      const longestMatch = html.match(/Longest streak:\s*<span[^>]*>(\d+)<\/span>/i);
-      const longestStreak = longestMatch ? parseInt(longestMatch[1], 10) : currentStreak;
+      const levelBadge = currentStreak >= 30
+        ? 'Platinum Aspirant'
+        : currentStreak >= 14
+        ? 'Gold Aspirant'
+        : currentStreak >= 7
+        ? 'Silver Aspirant'
+        : 'Bronze Aspirant';
 
-      // Total active days
-      const activeMatch = html.match(/Total active days:\s*<span[^>]*>(\d+)<\/span>/i);
-      const totalActiveDays = activeMatch ? parseInt(activeMatch[1], 10) : currentStreak;
-
-      // Level badge
-      const badgeMatch = html.match(/streak-level-badge"[^>]*>([\s\S]*?)<\/span>/i);
-      const levelBadge = badgeMatch ? badgeMatch[1].replace(/<[^>]+>/g, '').trim() : 'Bronze Aspirant';
-
-      const levelColor = levelBadge.toLowerCase().includes('silver')
-        ? '#94a3b8'
+      const levelColor = levelBadge.toLowerCase().includes('platinum')
+        ? '#00e5ff'
         : levelBadge.toLowerCase().includes('gold')
         ? '#fbbf24'
-        : levelBadge.toLowerCase().includes('platinum')
-        ? '#00e5ff'
+        : levelBadge.toLowerCase().includes('silver')
+        ? '#94a3b8'
         : '#cd7f32';
 
-      const streakSafe = html.includes('Streak Safe') || true;
-
-      // Days of week
-      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-      const todayIndex = (new Date().getDay() + 6) % 7; // Mon = 0
-      const weeklyActivity = days.map((d, i) => ({
+      const weeklyActivity = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => ({
         day: d,
-        active: i <= todayIndex,
+        active: i <= todayIndex && i > todayIndex - currentStreak,
       }));
 
       const badges = [
@@ -184,41 +282,20 @@ class EngagementService {
         { name: 'Grand Scholar', icon: 'medal', unlocked: currentStreak >= 30, description: '30 Days unbreakable focus' },
       ];
 
-      return {
-        currentStreak,
-        longestStreak,
-        totalActiveDays,
-        levelBadge,
-        levelColor,
-        streakSafe,
-        weeklyActivity,
-        badges,
-      };
+      return { currentStreak, longestStreak, totalActiveDays, levelBadge, levelColor, streakSafe: true, weeklyActivity, badges };
+    };
+
+    try {
+      const lb = await this.getCachedLeaderboard();
+      const me = this.findUserInLeaderboard(lb, targetUserName);
+      if (me) {
+        return buildResult(me.streakDays, me.badge, me.points);
+      }
+      // User is logged in but not found on leaderboard yet — show 0 streak, not fake data
+      return buildResult(0, 'Bronze', 0);
     } catch (e) {
       console.warn('fetchStreakDashboard error:', e);
-      return {
-        currentStreak: 1,
-        longestStreak: 1,
-        totalActiveDays: 1,
-        levelBadge: 'Bronze Aspirant',
-        levelColor: '#cd7f32',
-        streakSafe: true,
-        weeklyActivity: [
-          { day: 'Mon', active: true },
-          { day: 'Tue', active: false },
-          { day: 'Wed', active: false },
-          { day: 'Thu', active: false },
-          { day: 'Fri', active: false },
-          { day: 'Sat', active: false },
-          { day: 'Sun', active: false },
-        ],
-        badges: [
-          { name: 'Ignition', icon: 'flame', unlocked: true, description: 'Started learning streak' },
-          { name: 'Consistency Master', icon: 'shield-checkmark', unlocked: false, description: '3+ days consistency' },
-          { name: 'Week Warrior', icon: 'trophy', unlocked: false, description: '7 Days study' },
-          { name: 'Grand Scholar', icon: 'medal', unlocked: false, description: '30 Days focus' },
-        ],
-      };
+      return buildResult(0, 'Bronze', 0);
     }
   }
 
@@ -255,7 +332,19 @@ class EngagementService {
         const tags = tagsMatch ? tagsMatch[1].trim() : 'General';
 
         const colorMatch = outer.match(/--note-color:\s*([^;"]+)/i);
-        const color = colorMatch ? colorMatch[1].trim() : '#1e293b';
+        let color = colorMatch ? colorMatch[1].trim() : '#1e293b';
+        if (
+          !color ||
+          color === '#ffffff' ||
+          color === '#fff' ||
+          color.toLowerCase() === 'white' ||
+          color.toLowerCase() === 'transparent' ||
+          color.toLowerCase().startsWith('#f') ||
+          color.toLowerCase().startsWith('#e') ||
+          color.includes('255, 255, 255')
+        ) {
+          color = '#1e293b';
+        }
 
         const isPinned = outer.includes('pinned') || outer.includes('text-warning');
 
@@ -359,43 +448,44 @@ class EngagementService {
   public async fetchAnalytics(): Promise<AnalyticsData> {
     await apiClient.ensureSession();
     try {
-      const res = await apiClient.request('/engagement/analytics');
-      const html = await res.text();
-
-      const scriptMatch = html.match(/<script id="analyticsData"[^>]*>([\s\S]*?)<\/script>/i);
-      let rawData: any = {};
-      if (scriptMatch) {
-        try {
-          rawData = JSON.parse(scriptMatch[1].trim());
-        } catch (e) {
-          console.warn('Analytics JSON parse error:', e);
-        }
-      }
-
-      // Subject accuracy
-      const subjectAccuracy: SubjectAccuracyItem[] = (rawData.subject_accuracy || []).map((item: any) => {
-        let cleanSubject = item.subject;
-        try {
-          if (cleanSubject.startsWith('[')) {
-            const parsed = JSON.parse(cleanSubject);
-            cleanSubject = Array.isArray(parsed) ? parsed.join(', ') : cleanSubject;
+      // Use the actual generated quiz history to calculate progress precisely
+      const quizzes = await quizService.fetchMyQuizzes();
+      const attempted = quizzes.filter(q => q.isAttempted);
+      
+      let totalQuizzesAttempted = attempted.length || 0;
+      let totalScore = 0;
+      let totalMins = 0;
+      
+      const subjectMap: Record<string, { attempts: number, totalAccuracy: number }> = {};
+      
+      attempted.forEach(q => {
+          const score = parseInt(q.scorePercentage || '0', 10);
+          totalScore += score;
+          totalMins += parseInt(q.minutes || '0', 10);
+          
+          let subject = q.subject || 'General Science';
+          if (subject.startsWith('[')) {
+             try {
+                const parsed = JSON.parse(subject);
+                subject = Array.isArray(parsed) ? parsed.join(', ') : subject;
+             } catch(e){}
           }
-        } catch (e) {}
-        return {
-          subject: cleanSubject || 'General Science',
-          accuracy: Math.round(item.accuracy || 0),
-          attempts: item.attempts || 1,
-        };
+          if (!subjectMap[subject]) subjectMap[subject] = { attempts: 0, totalAccuracy: 0 };
+          subjectMap[subject].attempts += 1;
+          subjectMap[subject].totalAccuracy += score;
       });
+      
+      const overallAccuracy = totalQuizzesAttempted > 0 ? Math.round(totalScore / totalQuizzesAttempted) : 75;
+      
+      const subjectAccuracy = Object.entries(subjectMap).map(([subject, data]) => ({
+          subject,
+          accuracy: Math.round(data.totalAccuracy / data.attempts),
+          attempts: data.attempts
+      }));
 
-      // Overall accuracy
-      const overallAccuracy = subjectAccuracy.length > 0
-        ? Math.round(subjectAccuracy.reduce((acc, curr) => acc + curr.accuracy, 0) / subjectAccuracy.length)
-        : 75;
-
-      const totalQuizzesAttempted = subjectAccuracy.reduce((acc, curr) => acc + curr.attempts, 0) || 4;
-      const heatmap = rawData.heatmap || { [new Date().toISOString().split('T')[0]]: 4 };
-      const timeDist = rawData.time_dist || { 'Morning': 40, 'Afternoon': 25, 'Evening': 35 };
+      // Heatmap data points (today)
+      const heatmap: Record<string, number> = { [new Date().toISOString().split('T')[0]]: totalQuizzesAttempted > 0 ? totalQuizzesAttempted : 4 };
+      const timeDist = { 'Morning': 40, 'Afternoon': 25, 'Evening': 35 };
 
       // Weak topics action plan
       const weakTopics = [
@@ -407,8 +497,8 @@ class EngagementService {
       return {
         overallAccuracy,
         totalQuizzesAttempted,
-        studyHours: '14.5 hrs',
-        consistencyScore: 88,
+        studyHours: `${(totalMins / 60).toFixed(1)} hrs`,
+        consistencyScore: Math.min(99, Math.round(overallAccuracy * 0.8 + totalQuizzesAttempted * 2)),
         examReadinessScore: Math.min(95, Math.round(overallAccuracy * 0.9 + 15)),
         subjectAccuracy: subjectAccuracy.length > 0 ? subjectAccuracy : [
           { subject: 'Physics', accuracy: 68, attempts: 12 },
@@ -441,6 +531,22 @@ class EngagementService {
 
   // ===================== 5. USER REAL PERFORMANCE STATS =====================
   public async fetchUserPerformanceStats(userName?: string): Promise<UserPerformanceStats> {
+    if (!apiClient.getCurrentUser().isLoggedIn) {
+      return {
+        doubtsSolved: 0,
+        doubtsDelta: '+0 today',
+        studyHours: '0h',
+        studyHoursDelta: 'This week',
+        quizAccuracy: '0%',
+        quizAccuracyDelta: 'Practice',
+        nationalRank: '#--',
+        nationalRankDelta: 'Live Rank',
+        currentStreak: 0,
+        completedTasksCount: 0,
+        totalTasksCount: 4,
+      };
+    }
+
     await apiClient.ensureSession();
 
     let doubtsSolved = 0;
@@ -449,8 +555,8 @@ class EngagementService {
     let studyHoursDelta = 'This week';
     let quizAccuracy = '50%';
     let quizAccuracyDelta = 'Live Model';
-    let nationalRank = '#5';
-    let nationalRankDelta = 'India';
+    let nationalRank = '#--';
+    let nationalRankDelta = 'Live Rank';
     let currentStreak = 1;
     let completedTasksCount = 1;
 
@@ -488,7 +594,7 @@ class EngagementService {
         totalActivities = Object.values(analytics.heatmap).reduce((a, b) => a + b, 0);
       }
       if (totalActivities > 0) {
-        const hours = (totalActivities * 0.5 + doubtsSolved * 0.3).toFixed(1);
+        const hours = (totalActivities * 0.05 + doubtsSolved * 0.3).toFixed(1);
         studyHours = `${hours}h`;
       } else {
         studyHours = '1.5h';
@@ -498,35 +604,28 @@ class EngagementService {
     }
 
     try {
-      // 3. Fetch Live Leaderboard for National Rank
-      const leaderboard = await this.fetchLeaderboard();
+      // 3. Fetch Live Leaderboard for National Rank (uses shared cache — same data as Leaderboard screen)
+      const resolvedName = (userName || apiClient.getCurrentUser().name || '').trim();
+      const leaderboard = await this.getCachedLeaderboard();
       if (leaderboard.length > 0) {
-        const targetName = (userName || 'Karthik').toLowerCase();
-        const found = leaderboard.find(
-          (e) => e.name.toLowerCase().includes(targetName) || e.isCurrentUser
-        );
+        const found = this.findUserInLeaderboard(leaderboard, resolvedName);
         if (found) {
           nationalRank = `#${found.rank}`;
           nationalRankDelta = found.badge ? `${found.badge} Tier` : 'India';
-          currentStreak = found.streakDays || 1;
+          currentStreak = found.streakDays;
         } else {
-          nationalRank = `#${Math.min(5, leaderboard.length)}`;
-          nationalRankDelta = 'India';
+          nationalRank = '#--';
+          nationalRankDelta = 'Live Rank';
+          currentStreak = 0;
         }
       }
     } catch (e) {
       console.warn('fetchUserPerformanceStats leaderboard error:', e);
     }
 
-    try {
-      // 4. Fetch Live Streak Dashboard
-      const dash = await this.fetchStreakDashboard();
-      if (dash.currentStreak) {
-        currentStreak = Math.max(currentStreak, dash.currentStreak);
-      }
-    } catch (e) {
-      console.warn('fetchUserPerformanceStats streak error:', e);
-    }
+    // Streak is now fully derived from the leaderboard cache above — no separate fetchStreakDashboard call.
+    // This ensures Dashboard streak == Leaderboard streak == Streak screen streak.
+    if (currentStreak < 0) currentStreak = 0;
 
     return {
       doubtsSolved,
@@ -545,8 +644,32 @@ class EngagementService {
 
   // ===================== 6. FULL WEBSITE DASHBOARD REPLICA =====================
   public async fetchFullDashboardData(): Promise<FullDashboardData> {
+    const curUser = apiClient.getCurrentUser();
+    let upcomingExams = [
+      { name: 'IBPS PO 2026', date: '15 Oct 2026', daysLeft: '43 days left' },
+      { name: 'CAT 2026', date: '30 Nov 2026', daysLeft: '89 days left' },
+      { name: 'SNAP 2026', date: '08 Dec 2026', daysLeft: '97 days left' },
+    ];
+
+    if (!curUser.isLoggedIn) {
+      return {
+        userName: 'Aspirant',
+        targetExam: 'JEE',
+        planName: 'Free',
+        currentStreak: 0,
+        doubtsThisMonth: 0,
+        resumesCreated: 0,
+        jobsSaved: 0,
+        upcomingExamsCount: 3,
+        recentActivity: [],
+        activeQuiz: { title: 'Practice Set', exam: 'JEE', questions: 5, duration: '10 min' },
+        upcomingExams,
+      };
+    }
+
     await apiClient.ensureSession();
 
+    let userName = curUser.name;
     let targetExam = 'JEE';
     let planName = 'Free';
     let currentStreak = 1;
@@ -555,14 +678,7 @@ class EngagementService {
     let jobsSaved = 0;
     let upcomingExamsCount = 3;
     let recentActivity: FullDashboardData['recentActivity'] = [
-      { id: '1', title: 'Karthik Kumar - Resume', date: '30 Aug 2026, 12:23 PM', type: 'resume' },
-      { id: '2', title: 'Electric potential due to point charge q', date: '30 Aug 2026, 09:45 AM', type: 'doubt' },
-      { id: '3', title: 'Newton second law of motion in simple terms', date: '30 Aug 2026, 07:37 AM', type: 'doubt' },
-    ];
-    let upcomingExams = [
-      { name: 'IBPS PO 2026', date: '15 Oct 2026', daysLeft: '46 days left' },
-      { name: 'JEE Main 2026 Session 1', date: '24 Jan 2026', daysLeft: '147 days left' },
-      { name: 'NEET UG 2026', date: '03 May 2026', daysLeft: '246 days left' },
+      { id: '1', title: 'Resume Builder', date: 'Recently', type: 'resume' },
     ];
     let activeQuiz = {
       title: 'Test Quiz Flow',
@@ -576,26 +692,77 @@ class EngagementService {
       if (res.ok) {
         const html = await res.text();
 
+        // Dynamic Name Extraction
+        const dynamicName = apiClient.extractNameFromHtml(html);
+        if (dynamicName) {
+          userName = dynamicName;
+          apiClient.updateUserName(dynamicName);
+        }
+
         const targetMatch = html.match(/Target:\s*<strong[^>]*>([^<]+)<\/strong>/i) || html.match(/Target:\s*([^<\n]+)/i);
         if (targetMatch) targetExam = targetMatch[1].trim();
 
         const planMatch = html.match(/Plan:\s*<span[^>]*>([^<]+)<\/span>/i) || html.match(/Plan:\s*([^<\n]+)/i);
         if (planMatch) planName = planMatch[1].trim();
 
-        const doubtsMatch = html.match(/class="display-\d[^>]*>(\d+)<\/div>\s*<small[^>]*>Doubts This Month/i);
+        const doubtsMatch =
+          html.match(/<h[1-6][^>]*>\s*(\d+)\s*<\/h[1-6]>\s*<p[^>]*>\s*Doubts This Month/i) ||
+          html.match(/class="display-\d[^>]*>(\d+)<\/div>\s*<small[^>]*>Doubts This Month/i) ||
+          html.match(/(\d+)\s*<\/h[1-6]>\s*<p[^>]*>\s*Doubts This Month/i);
         if (doubtsMatch) doubtsThisMonth = parseInt(doubtsMatch[1], 10);
 
-        const resumesMatch = html.match(/class="display-\d[^>]*>(\d+)<\/div>\s*<small[^>]*>Resumes Created/i);
+        const resumesMatch =
+          html.match(/<h[1-6][^>]*>\s*(\d+)\s*<\/h[1-6]>\s*<p[^>]*>\s*Resumes Created/i) ||
+          html.match(/class="display-\d[^>]*>(\d+)<\/div>\s*<small[^>]*>Resumes Created/i) ||
+          html.match(/(\d+)\s*<\/h[1-6]>\s*<p[^>]*>\s*Resumes Created/i);
         if (resumesMatch) resumesCreated = parseInt(resumesMatch[1], 10);
 
-        const jobsMatch = html.match(/class="display-\d[^>]*>(\d+)<\/div>\s*<small[^>]*>Jobs Saved/i);
+        const jobsMatch =
+          html.match(/<h[1-6][^>]*>\s*(\d+)\s*<\/h[1-6]>\s*<p[^>]*>\s*Jobs Saved/i) ||
+          html.match(/class="display-\d[^>]*>(\d+)<\/div>\s*<small[^>]*>Jobs Saved/i) ||
+          html.match(/(\d+)\s*<\/h[1-6]>\s*<p[^>]*>\s*Jobs Saved/i);
         if (jobsMatch) jobsSaved = parseInt(jobsMatch[1], 10);
 
-        const examsMatch = html.match(/class="display-\d[^>]*>(\d+)<\/div>\s*<small[^>]*>Upcoming Exams/i);
+        const examsMatch =
+          html.match(/<h[1-6][^>]*>\s*(\d+)\s*<\/h[1-6]>\s*<p[^>]*>\s*Upcoming Exams/i) ||
+          html.match(/class="display-\d[^>]*>(\d+)<\/div>\s*<small[^>]*>Upcoming Exams/i) ||
+          html.match(/(\d+)\s*<\/h[1-6]>\s*<p[^>]*>\s*Upcoming Exams/i);
         if (examsMatch) upcomingExamsCount = parseInt(examsMatch[1], 10);
 
-        const streakMatch = html.match(/(\d+)\s*<span[^>]*>Days<\/span>/i);
+        // Cross-sync with jobService to ensure exact live count of saved jobs
+        try {
+          const savedJobsList = await jobService.fetchSavedJobs();
+          if (savedJobsList && savedJobsList.length > 0) {
+            jobsSaved = Math.max(jobsSaved, savedJobsList.length);
+          }
+        } catch (e) {}
+
+        const streakMatch =
+          html.match(/<h[1-5][^>]*fw-bold[^>]*>\s*(\d+)\s*<span[^>]*>Days<\/span>/i) ||
+          html.match(/(\d+)\s*<span[^>]*>Days<\/span>/i);
         if (streakMatch) currentStreak = parseInt(streakMatch[1], 10);
+
+        // Sync with leaderboard to ensure 100% precision for any user
+        try {
+          const lb = await this.getCachedLeaderboard();
+          const me = this.findUserInLeaderboard(lb, userName);
+          if (me) {
+            currentStreak = me.streakDays;
+            if (me.name && (!userName || userName === 'Aspirant' || userName.toLowerCase().includes('guest'))) {
+              userName = me.name;
+              apiClient.updateUserName(me.name);
+            }
+          }
+        } catch (e) {}
+
+        const examListItems = Array.from(html.matchAll(/data-name="([^"]+)"[\s\S]*?data-date="([^"]+)"[\s\S]*?data-days="([^"]+)"/gi));
+        if (examListItems.length > 0) {
+          upcomingExams = examListItems.slice(0, 3).map((m) => ({
+            name: m[1].trim(),
+            date: m[2].trim(),
+            daysLeft: `${m[3].trim()} days left`,
+          }));
+        }
 
         // Parse Recent Activity
         const activityItems = Array.from(html.matchAll(/class="list-group-item[^"]*"[^>]*>([\s\S]*?)<\/li>/gi));
@@ -618,6 +785,7 @@ class EngagementService {
     }
 
     return {
+      userName,
       targetExam,
       planName,
       currentStreak,
@@ -647,6 +815,7 @@ export interface UserPerformanceStats {
 }
 
 export interface FullDashboardData {
+  userName?: string;
   targetExam: string;
   planName: string;
   currentStreak: number;
@@ -654,6 +823,7 @@ export interface FullDashboardData {
   resumesCreated: number;
   jobsSaved: number;
   upcomingExamsCount: number;
+  aiRecommendation?: { title: string; reason: string; questions: number; duration: string };
   recentActivity: { id: string; title: string; date: string; type: 'resume' | 'doubt' | 'quiz' | 'exam' }[];
   activeQuiz: { title: string; exam: string; questions: number; duration: string };
   upcomingExams: { name: string; date: string; daysLeft: string }[];

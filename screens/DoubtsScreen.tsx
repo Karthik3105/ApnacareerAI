@@ -9,8 +9,10 @@ import {
   ActivityIndicator,
   Alert,
   SafeAreaView,
+  BackHandler,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import ScreenBackground from '../components/ScreenBackground';
 import { doubtService, DoubtSolution, DoubtHistoryItem } from '../services/doubtService';
 
@@ -24,7 +26,13 @@ const SUBJECTS: Record<string, string[]> = {
   Banking: ['Quantitative Aptitude', 'Reasoning', 'Banking Awareness', 'English'],
 };
 
-export default function DoubtsScreen() {
+interface DoubtsScreenProps {
+  initialTab?: 'ask' | 'history';
+  initialDoubtId?: number;
+}
+
+export default function DoubtsScreen({ initialTab = 'ask', initialDoubtId }: DoubtsScreenProps = {}) {
+  const [activeTab, setActiveTab] = useState<'ask' | 'history'>(initialTab);
   const [selectedExam, setSelectedExam] = useState('JEE');
   const [selectedSubject, setSelectedSubject] = useState('Physics');
   const [language, setLanguage] = useState('English');
@@ -37,6 +45,27 @@ export default function DoubtsScreen() {
   // History State
   const [history, setHistory] = useState<DoubtHistoryItem[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+
+  // Handle initial tab & initial doubt id
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+    if (initialDoubtId) {
+      loadSpecificSolution(initialDoubtId);
+    }
+  }, [initialTab, initialDoubtId]);
+
+  // Handle hardware back: dismiss open solution first
+  useEffect(() => {
+    if (!activeSolution) return;
+
+    const onBackPress = () => {
+      setActiveSolution(null);
+      return true;
+    };
+
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [activeSolution]);
 
   // Load past doubts on mount
   useEffect(() => {
@@ -52,6 +81,18 @@ export default function DoubtsScreen() {
       console.warn('Error loading doubts history:', e);
     } finally {
       setLoadingHistory(false);
+    }
+  };
+
+  const loadSpecificSolution = async (id: number) => {
+    try {
+      setIsSolving(true);
+      const sol = await doubtService.fetchDoubtSolution(id);
+      setActiveSolution(sol);
+    } catch (e) {
+      Alert.alert('Error', 'Could not load doubt solution.');
+    } finally {
+      setIsSolving(false);
     }
   };
 
@@ -87,21 +128,18 @@ export default function DoubtsScreen() {
 
   // Helper formatting for math & markdown
   const renderFormattedAnswer = (raw: string) => {
-    // Clean markdown headings, boldings, and latex brackets for clear native reading
-    const clean = raw
+    return raw
       .replace(/\r\n/g, '\n')
       .replace(/###\s*/g, '📌 ')
       .replace(/##\s*/g, '💡 ')
       .replace(/\$([^\$]+)\$/g, '$1')
       .replace(/\\text\{([^}]+)\}/g, '$1')
       .replace(/\\([a-zA-Z]+)/g, '$1');
-
-    return clean;
   };
 
   return (
     <ScreenBackground style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>
           <Text style={styles.title}>AI Doubt Solver</Text>
@@ -110,130 +148,222 @@ export default function DoubtsScreen() {
           </Text>
         </View>
 
-        {/* Active Solution Card (if any) */}
+        {/* Tab Switcher: Ask vs History */}
+        <View style={styles.tabSwitcher}>
+          <TouchableOpacity
+            style={[styles.tabBtn, activeTab === 'ask' && styles.tabBtnActive]}
+            onPress={() => setActiveTab('ask')}
+          >
+            <Ionicons
+              name="chatbubble-ellipses-outline"
+              size={16}
+              color={activeTab === 'ask' ? '#00e5ff' : '#94a3b8'}
+              style={{ marginRight: 6 }}
+            />
+            <Text style={[styles.tabBtnText, activeTab === 'ask' && styles.tabBtnTextActive]}>
+              Ask AI Solver
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tabBtn, activeTab === 'history' && styles.tabBtnActive]}
+            onPress={() => setActiveTab('history')}
+          >
+            <Ionicons
+              name="time-outline"
+              size={16}
+              color={activeTab === 'history' ? '#00e5ff' : '#94a3b8'}
+              style={{ marginRight: 6 }}
+            />
+            <Text style={[styles.tabBtnText, activeTab === 'history' && styles.tabBtnTextActive]}>
+              Doubt History ({history.length})
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+
+
+        {/* ======================================================== */}
+        {/* TAB 1: ASK DOUBT FORM */}
+        {/* ======================================================== */}
+        {activeTab === 'ask' && (
+          <View style={styles.inputCard}>
+            {/* Exam Selector */}
+            <Text style={styles.fieldLabel}>Select Exam Target</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+              {EXAM_TYPES.map((exam) => (
+                <TouchableOpacity
+                  key={exam}
+                  style={[styles.chip, selectedExam === exam && styles.chipActive]}
+                  onPress={() => {
+                    setSelectedExam(exam);
+                    const subjs = SUBJECTS[exam] || ['General'];
+                    setSelectedSubject(subjs[0]);
+                  }}
+                >
+                  <Text style={[styles.chipText, selectedExam === exam && styles.chipTextActive]}>
+                    {exam}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            {/* Subject Selector */}
+            <Text style={styles.fieldLabel}>Select Subject</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+              {(SUBJECTS[selectedExam] || ['General']).map((subj) => (
+                <TouchableOpacity
+                  key={subj}
+                  style={[styles.chip, selectedSubject === subj && styles.chipActive]}
+                  onPress={() => setSelectedSubject(subj)}
+                >
+                  <Text style={[styles.chipText, selectedSubject === subj && styles.chipTextActive]}>
+                    {subj}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            {/* Question Text Input */}
+            <Text style={styles.fieldLabel}>Your Question / Doubt</Text>
+            <TextInput
+              style={styles.textInput}
+              placeholder="Type your question or paste theoretical problem here..."
+              placeholderTextColor="#64748b"
+              multiline
+              numberOfLines={4}
+              value={questionText}
+              onChangeText={setQuestionText}
+            />
+
+            {/* Language Selector */}
+            <View style={styles.langRow}>
+              <Text style={styles.langLabel}>Solution Language:</Text>
+              {['English', 'Hinglish', 'Hindi'].map((l) => (
+                <TouchableOpacity
+                  key={l}
+                  style={[styles.langChip, language === l && styles.langChipActive]}
+                  onPress={() => setLanguage(l)}
+                >
+                  <Text style={[styles.langChipText, language === l && styles.langChipTextActive]}>
+                    {l}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Submit Button */}
+            <TouchableOpacity
+              style={[styles.solveBtn, isSolving && { opacity: 0.7 }]}
+              onPress={handleAskDoubt}
+              disabled={isSolving}
+            >
+              <LinearGradient
+                colors={['#1d4ed8', '#00e5ff']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.solveBtnGradient}
+              >
+                {isSolving ? (
+                  <View style={styles.solvingRow}>
+                    <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 8 }} />
+                    <Text style={styles.solveBtnText}>AI Model is Solving...</Text>
+                  </View>
+                ) : (
+                  <>
+                    <MaterialCommunityIcons name="lightning-bolt" size={18} color="#ffffff" style={{ marginRight: 6 }} />
+                    <Text style={styles.solveBtnText}>Get Step-by-Step AI Solution</Text>
+                  </>
+                )}
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Active Solution Modal/Card (if any) */}
         {activeSolution && (
           <View style={styles.solutionCard}>
             <View style={styles.solutionHeader}>
               <View style={styles.solutionTag}>
-                <Ionicons name="sparkles" size={14} color="#16a34a" />
+                <Ionicons name="sparkles" size={14} color="#10b981" style={{ marginRight: 4 }} />
                 <Text style={styles.solutionTagText}>AI Verified Answer</Text>
               </View>
-              <TouchableOpacity onPress={() => setActiveSolution(null)}>
-                <Ionicons name="close" size={20} color="#64748b" />
+              <TouchableOpacity onPress={() => setActiveSolution(null)} style={styles.solutionCloseBtn}>
+                <Ionicons name="close" size={20} color="#ffffff" />
               </TouchableOpacity>
             </View>
 
             <Text style={styles.solutionQuestionText}>Q: {activeSolution.question}</Text>
+            {activeSolution.createdAt && (
+              <Text style={styles.solutionDateText}>📅 Solved on {activeSolution.createdAt}</Text>
+            )}
             <View style={styles.divider} />
             <Text style={styles.solutionAnswerText}>{renderFormattedAnswer(activeSolution.answer)}</Text>
 
             <TouchableOpacity
               style={styles.anotherBtn}
-              onPress={() => setActiveSolution(null)}
+              onPress={() => {
+                setActiveSolution(null);
+                setActiveTab('ask');
+              }}
             >
-              <Ionicons name="add-circle-outline" size={16} color="#2563eb" />
-              <Text style={styles.anotherBtnText}>Ask Another Question</Text>
+              <Ionicons name="add-circle-outline" size={16} color="#00e5ff" style={{ marginRight: 6 }} />
+              <Text style={styles.anotherBtnText}>Ask Another Doubt</Text>
             </TouchableOpacity>
           </View>
         )}
 
-        {/* Ask Question Card */}
-        <View style={styles.inputCard}>
-          <Text style={styles.fieldLabel}>Select Exam</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-            {EXAM_TYPES.map((exam) => (
-              <TouchableOpacity
-                key={exam}
-                style={[styles.chip, selectedExam === exam && styles.chipActive]}
-                onPress={() => {
-                  setSelectedExam(exam);
-                  const subjs = SUBJECTS[exam] || ['General'];
-                  setSelectedSubject(subjs[0]);
-                }}
-              >
-                <Text style={[styles.chipText, selectedExam === exam && styles.chipTextActive]}>
-                  {exam}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+        {/* ======================================================== */}
+        {/* TAB 2: DOUBT HISTORY WITH EXACT DATES */}
+        {/* ======================================================== */}
+        {(activeTab === 'history' || (!activeSolution && activeTab === 'ask')) && (
+          <View style={styles.historySection}>
+            <View style={styles.historyHeaderRow}>
+              <Text style={styles.historyTitle}>
+                {activeTab === 'history' ? 'Doubt History Repository' : 'Recent Solved Doubts'}
+              </Text>
+              {loadingHistory && <ActivityIndicator size="small" color="#00e5ff" />}
+            </View>
 
-          <Text style={styles.fieldLabel}>Subject</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-            {(SUBJECTS[selectedExam] || ['General']).map((subj) => (
-              <TouchableOpacity
-                key={subj}
-                style={[styles.chip, selectedSubject === subj && styles.chipActive]}
-                onPress={() => setSelectedSubject(subj)}
-              >
-                <Text style={[styles.chipText, selectedSubject === subj && styles.chipTextActive]}>
-                  {subj}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-
-          <Text style={styles.fieldLabel}>Type or Paste Your Doubt</Text>
-          <TextInput
-            style={styles.textArea}
-            multiline
-            numberOfLines={5}
-            placeholder="e.g., A particle moves with constant acceleration a. If its initial velocity is u, derive the relation v² = u² + 2as..."
-            placeholderTextColor="#94a3b8"
-            value={questionText}
-            onChangeText={setQuestionText}
-          />
-
-          <TouchableOpacity
-            style={[styles.solveBtn, isSolving && { opacity: 0.7 }]}
-            onPress={handleAskDoubt}
-            disabled={isSolving}
-          >
-            {isSolving ? (
-              <View style={styles.solvingRow}>
-                <ActivityIndicator size="small" color="#ffffff" />
-                <Text style={styles.solveBtnText}>AI Model is Solving...</Text>
+            {history.length === 0 ? (
+              <View style={styles.emptyHistoryBox}>
+                <Ionicons name="chatbubbles-outline" size={32} color="#64748b" style={{ marginBottom: 6 }} />
+                <Text style={styles.emptyHistoryText}>No doubts asked yet.</Text>
               </View>
             ) : (
-              <>
-                <Ionicons name="sparkles" size={18} color="#ffffff" />
-                <Text style={styles.solveBtnText}>Get Step-by-Step AI Solution</Text>
-              </>
+              history.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.historyItem}
+                  onPress={() => loadSpecificSolution(item.id)}
+                  activeOpacity={0.8}
+                >
+                  <View style={styles.historyIconBox}>
+                    <Ionicons name="checkmark-circle" size={18} color="#10b981" />
+                  </View>
+                  <View style={styles.historyInfo}>
+                    <Text style={styles.historyText} numberOfLines={2}>
+                      {item.question}
+                    </Text>
+                    <View style={styles.historyMetaRow}>
+                      <Text style={styles.historyDateText}>
+                        📅 {item.date || '30 Aug 2026, 09:45 AM'}
+                      </Text>
+                      {item.subject && (
+                        <View style={styles.historySubjectBadge}>
+                          <Text style={styles.historySubjectText}>{item.subject}</Text>
+                        </View>
+                      )}
+                    </View>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color="#64748b" />
+                </TouchableOpacity>
+              ))
             )}
-          </TouchableOpacity>
-        </View>
-
-        {/* History Section */}
-        {history.length > 0 && (
-          <View style={styles.historySection}>
-            <Text style={styles.historyTitle}>Recent Solved Doubts</Text>
-            {history.map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                style={styles.historyItem}
-                onPress={async () => {
-                  try {
-                    setIsSolving(true);
-                    const sol = await doubtService.fetchDoubtSolution(item.id);
-                    setActiveSolution(sol);
-                  } catch (e) {
-                    Alert.alert('Error', 'Could not open doubt solution.');
-                  } finally {
-                    setIsSolving(false);
-                  }
-                }}
-              >
-                <View style={styles.historyIconBox}>
-                  <Ionicons name="checkmark-circle" size={18} color="#16a34a" />
-                </View>
-                <Text style={styles.historyText} numberOfLines={2}>
-                  {item.question}
-                </Text>
-                <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
-              </TouchableOpacity>
-            ))}
           </View>
         )}
+
+        <View style={{ height: 40 }} />
       </ScrollView>
     </ScreenBackground>
   );
@@ -245,11 +375,11 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 16,
-    paddingTop: 64, // Leave room for floating drawer button
+    paddingTop: 84, // Space for top navigation group
     paddingBottom: 40,
   },
   header: {
-    marginBottom: 18,
+    marginBottom: 14,
   },
   title: {
     fontSize: 24,
@@ -263,20 +393,52 @@ const styles = StyleSheet.create({
     marginTop: 4,
     lineHeight: 18,
   },
-  inputCard: {
-    backgroundColor: 'rgba(17, 24, 39, 0.85)',
-    borderRadius: 16,
-    padding: 18,
+  tabSwitcher: {
+    flexDirection: 'row',
+    backgroundColor: '#0f172a',
+    borderRadius: 14,
+    padding: 4,
+    marginBottom: 16,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
-    marginBottom: 20,
   },
-  fieldLabel: {
+  tabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  tabBtnActive: {
+    backgroundColor: '#1e293b',
+    borderWidth: 1,
+    borderColor: 'rgba(0, 229, 255, 0.3)',
+  },
+  tabBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#cbd5e1',
-    marginBottom: 8,
-    marginTop: 10,
+    color: '#94a3b8',
+  },
+  tabBtnTextActive: {
+    color: '#00e5ff',
+  },
+  inputCard: {
+    backgroundColor: '#0f172a',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    marginBottom: 16,
+    gap: 8,
+  },
+  fieldLabel: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#38bdf8',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginTop: 6,
   },
   chipScroll: {
     flexDirection: 'row',
@@ -286,104 +448,140 @@ const styles = StyleSheet.create({
     backgroundColor: '#1e293b',
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 12,
     marginRight: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: 'rgba(255, 255, 255, 0.06)',
   },
   chipActive: {
-    backgroundColor: 'rgba(37, 99, 235, 0.3)',
+    backgroundColor: '#1d4ed8',
     borderColor: '#00e5ff',
   },
   chipText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 12.5,
     color: '#94a3b8',
+    fontWeight: '600',
   },
   chipTextActive: {
+    color: '#ffffff',
+    fontWeight: '700',
+  },
+  textInput: {
+    backgroundColor: '#1e293b',
+    borderRadius: 12,
+    padding: 12,
+    color: '#ffffff',
+    fontSize: 14,
+    minHeight: 90,
+    textAlignVertical: 'top',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    lineHeight: 20,
+  },
+  langRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+    gap: 8,
+  },
+  langLabel: {
+    fontSize: 12,
+    color: '#94a3b8',
+    fontWeight: '600',
+  },
+  langChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#1e293b',
+  },
+  langChipActive: {
+    backgroundColor: 'rgba(37, 99, 235, 0.3)',
+    borderWidth: 1,
+    borderColor: '#00e5ff',
+  },
+  langChipText: {
+    fontSize: 11.5,
+    color: '#94a3b8',
+    fontWeight: '600',
+  },
+  langChipTextActive: {
     color: '#00e5ff',
     fontWeight: '700',
   },
-  textArea: {
-    backgroundColor: '#0a0f1d',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    padding: 12,
-    fontSize: 14,
-    color: '#ffffff',
-    textAlignVertical: 'top',
-    minHeight: 110,
-    marginTop: 4,
-  },
   solveBtn: {
-    backgroundColor: '#1d4ed8',
+    borderRadius: 12,
+    overflow: 'hidden',
+    marginTop: 10,
+  },
+  solveBtnGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 12,
-    marginTop: 18,
-  },
-  solveBtnText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '700',
-    marginLeft: 8,
+    paddingVertical: 13,
   },
   solvingRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
+  solveBtnText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '800',
+  },
   solutionCard: {
-    backgroundColor: 'rgba(17, 24, 39, 0.9)',
+    backgroundColor: '#0f172a',
     borderRadius: 16,
-    padding: 18,
+    padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.3)',
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 3,
+    borderColor: 'rgba(16, 185, 129, 0.4)',
+    marginBottom: 16,
+    gap: 8,
   },
   solutionHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    justifyContent: 'space-between',
   },
   solutionTag: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
+    borderColor: '#10b981',
   },
   solutionTagText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#34d399',
-    marginLeft: 4,
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#10b981',
+  },
+  solutionCloseBtn: {
+    padding: 4,
+    borderRadius: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   solutionQuestionText: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '700',
     color: '#ffffff',
-    lineHeight: 22,
+    marginTop: 4,
+    lineHeight: 21,
+  },
+  solutionDateText: {
+    fontSize: 11,
+    color: '#94a3b8',
   },
   divider: {
     height: 1,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    marginVertical: 12,
+    marginVertical: 6,
   },
   solutionAnswerText: {
-    fontSize: 14,
-    color: '#cbd5e1',
+    fontSize: 13.5,
+    color: '#e2e8f0',
     lineHeight: 22,
   },
   anotherBtn: {
@@ -391,44 +589,89 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(37, 99, 235, 0.2)',
-    paddingVertical: 10,
-    borderRadius: 8,
-    marginTop: 16,
+    paddingVertical: 11,
+    borderRadius: 10,
+    marginTop: 8,
     borderWidth: 1,
-    borderColor: 'rgba(0, 229, 255, 0.2)',
+    borderColor: 'rgba(0, 229, 255, 0.3)',
   },
   anotherBtnText: {
+    color: '#00e5ff',
     fontSize: 13,
     fontWeight: '700',
-    color: '#00e5ff',
-    marginLeft: 6,
   },
   historySection: {
-    marginTop: 8,
+    gap: 10,
+  },
+  historyHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
   },
   historyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '800',
     color: '#ffffff',
-    marginBottom: 12,
+  },
+  emptyHistoryBox: {
+    alignItems: 'center',
+    paddingVertical: 24,
+    backgroundColor: '#0f172a',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  emptyHistoryText: {
+    color: '#94a3b8',
+    fontSize: 13,
   },
   historyItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(17, 24, 39, 0.85)',
+    backgroundColor: '#0f172a',
+    borderRadius: 14,
     padding: 12,
-    borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
-    marginBottom: 8,
+    gap: 10,
   },
   historyIconBox: {
-    marginRight: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  historyInfo: {
+    flex: 1,
   },
   historyText: {
-    flex: 1,
-    fontSize: 13,
-    color: '#cbd5e1',
-    fontWeight: '500',
+    color: '#ffffff',
+    fontSize: 13.5,
+    fontWeight: '700',
+    lineHeight: 19,
+  },
+  historyMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+    gap: 8,
+  },
+  historyDateText: {
+    fontSize: 11,
+    color: '#94a3b8',
+  },
+  historySubjectBadge: {
+    backgroundColor: 'rgba(37, 99, 235, 0.2)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  historySubjectText: {
+    fontSize: 9.5,
+    color: '#38bdf8',
+    fontWeight: '700',
   },
 });

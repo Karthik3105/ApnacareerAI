@@ -8,6 +8,7 @@ import {
   Dimensions,
   Alert,
   ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -22,38 +23,48 @@ const { width } = Dimensions.get('window');
 
 interface HomeScreenProps {
   onNavigateTab: (tabId: string) => void;
+  onOpenAuth?: (mode: 'login' | 'register') => void;
   userName?: string;
+  isLoggedIn?: boolean;
   isPremium?: boolean;
 }
 
 export default function HomeScreen({
   onNavigateTab,
+  onOpenAuth,
   userName = 'Aspirant',
+  isLoggedIn,
   isPremium = false,
 }: HomeScreenProps) {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<UserPerformanceStats>({
-    doubtsSolved: 2,
-    doubtsDelta: '+2 today',
-    studyHours: '2.5h',
+    doubtsSolved: 0,
+    doubtsDelta: '+0 today',
+    studyHours: '1.5h',
     studyHoursDelta: 'This week',
-    quizAccuracy: '50%',
-    quizAccuracyDelta: 'Live Model',
-    nationalRank: '#5',
-    nationalRankDelta: 'Bronze Tier',
-    currentStreak: 1,
-    completedTasksCount: 2,
+    quizAccuracy: '75%',
+    quizAccuracyDelta: 'Average',
+    nationalRank: '#--',
+    nationalRankDelta: 'Live Rank',
+    currentStreak: 0,
+    completedTasksCount: 0,
     totalTasksCount: 4,
   });
 
   const [dashData, setDashData] = useState<FullDashboardData>({
     targetExam: 'JEE',
-    planName: 'Free',
-    currentStreak: 1,
-    doubtsThisMonth: 2,
-    resumesCreated: 1,
+    planName: 'Free Aspirant Plan',
+    currentStreak: 0,
+    doubtsThisMonth: 0,
+    resumesCreated: 0,
     jobsSaved: 0,
     upcomingExamsCount: 3,
+    aiRecommendation: {
+      title: 'Thermodynamics & Heat Transfer',
+      reason: 'High Weightage in JEE • 12 Questions',
+      questions: 2,
+      duration: '5 min',
+    },
     recentActivity: [
       { id: '1', title: 'Karthik Kumar - Resume', date: '30 Aug 2026, 12:23 PM', type: 'resume' },
       { id: '2', title: 'Electric potential due to point charge q', date: '30 Aug 2026, 09:45 AM', type: 'doubt' },
@@ -66,199 +77,311 @@ export default function HomeScreen({
       duration: '5 min',
     },
     upcomingExams: [
-      { name: 'IBPS PO 2026', date: '15 Oct 2026', daysLeft: '46 days left' },
-      { name: 'JEE Main 2026 Session 1', date: '24 Jan 2026', daysLeft: '147 days left' },
-      { name: 'NEET UG 2026', date: '03 May 2026', daysLeft: '246 days left' },
+      { name: 'IBPS PO 2026', date: '15 Oct 2026', daysLeft: '43 days left' },
+      { name: 'CAT 2026', date: '30 Nov 2026', daysLeft: '89 days left' },
+      { name: 'SNAP 2026', date: '08 Dec 2026', daysLeft: '97 days left' },
     ],
   });
 
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadAll = async () => {
+    try {
+      setLoading(true);
+      const [liveStats, liveDash] = await Promise.all([
+        engagementService.fetchUserPerformanceStats(userName),
+        engagementService.fetchFullDashboardData(),
+      ]);
+      setStats(liveStats);
+      setDashData(liveDash);
+    } catch (e) {
+      console.warn('Dashboard load error:', e);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
   useEffect(() => {
-    let isMounted = true;
-    const loadAll = async () => {
-      try {
-        setLoading(true);
-        const [liveStats, liveDash] = await Promise.all([
-          engagementService.fetchUserPerformanceStats(userName),
-          engagementService.fetchFullDashboardData(),
-        ]);
-        if (isMounted) {
-          setStats(liveStats);
-          setDashData(liveDash);
-        }
-      } catch (e) {
-        console.warn('Error loading dashboard data:', e);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
     loadAll();
-    return () => {
-      isMounted = false;
-    };
   }, [userName]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadAll();
+  };
+
+  const displayName =
+    dashData.userName && !dashData.userName.toLowerCase().includes('guest')
+      ? dashData.userName
+      : userName && !userName.toLowerCase().includes('guest')
+      ? userName
+      : 'Aspirant';
+
+  const isGuest =
+    isLoggedIn === false ||
+    displayName === 'Aspirant' ||
+    displayName === 'Guest Aspirant' ||
+    displayName.toLowerCase().includes('guest');
 
   return (
     <ScreenBackground style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor="#00e5ff"
+            colors={['#00e5ff']}
+          />
+        }
+      >
         {/* 1. TOP WELCOME HERO BANNER (As in website) */}
         <LinearGradient
           colors={['rgba(29, 78, 216, 0.25)', 'rgba(15, 23, 42, 0.9)']}
           style={styles.welcomeCard}
         >
-          <View style={styles.welcomeRow}>
-            <View style={styles.avatarCircle}>
-              <Text style={styles.avatarText}>{(userName || 'A').charAt(0).toUpperCase()}</Text>
+          {isGuest ? (
+            <View style={styles.guestWelcomeRow}>
+              <View style={{ flex: 1, marginRight: 10 }}>
+                <Text style={styles.greetingText}>Welcome to ApnaCareerAI 👋</Text>
+                <Text style={styles.guestHeroSub}>
+                  AI-Powered Unified Exam & Career Engine
+                </Text>
+              </View>
+              <View style={styles.guestBtnGroup}>
+                <TouchableOpacity
+                  style={styles.guestLoginBtn}
+                  onPress={() => (onOpenAuth ? onOpenAuth('login') : onNavigateTab('account'))}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.guestLoginBtnText}>Login</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.guestSignupBtn}
+                  onPress={() => (onOpenAuth ? onOpenAuth('register') : onNavigateTab('account'))}
+                  activeOpacity={0.85}
+                >
+                  <LinearGradient
+                    colors={['#fbbf24', '#f59e0b', '#d97706']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.guestSignupGradient}
+                  >
+                    <Text style={styles.guestSignupBtnText}>Sign Up</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
             </View>
-            <View style={styles.welcomeInfo}>
-              <Text style={styles.greetingText}>Welcome back, {userName}! 👋</Text>
-              <View style={styles.tagPillRow}>
-                <View style={styles.planPill}>
-                  <Text style={styles.planPillText}>Plan: {dashData.planName}</Text>
+          ) : (
+            <View style={styles.welcomeRow}>
+              <View style={styles.avatarCircle}>
+                <Text style={styles.avatarText}>{(displayName || 'A').charAt(0).toUpperCase()}</Text>
+              </View>
+              <View style={styles.welcomeInfo}>
+                <Text style={styles.greetingText}>Welcome back, {displayName}! 👋</Text>
+                <View style={styles.tagPillRow}>
+                  <View style={styles.planPill}>
+                    <Text style={styles.planPillText}>Plan: {dashData.planName}</Text>
+                  </View>
+                  <View style={styles.targetPill}>
+                    <Text style={styles.targetPillText}>Target: {dashData.targetExam}</Text>
+                  </View>
                 </View>
-                <View style={styles.targetPill}>
-                  <Text style={styles.targetPillText}>Target: {dashData.targetExam}</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.upgradeBtn}
+                onPress={() => onNavigateTab('account')}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.upgradeBtnText}>My Account</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+        </LinearGradient>
+
+        {/* 2, 3, 4: PERSONALIZED HERO, USAGE & PERFORMANCE CARDS (SHOWN ONLY WHEN LOGGED IN) */}
+        {!isGuest ? (
+          <>
+            {/* 2. THREE HERO HIGHLIGHT CARDS (Streak, Next Exam, Peer Study Rooms) */}
+            <View style={styles.heroCardsRow}>
+              {/* Card 1: My Streak */}
+              <TouchableOpacity
+                style={styles.heroHighlightCard}
+                onPress={() => onNavigateTab('streak')}
+                activeOpacity={0.85}
+              >
+                <View style={styles.heroCardTop}>
+                  <Text style={styles.heroHighlightTitle}>My Streak</Text>
+                  <MaterialCommunityIcons name="fire" size={24} color="#f59e0b" />
                 </View>
+                <Text style={styles.heroHighlightBigVal}>{stats.currentStreak} Days</Text>
+                <Text style={styles.heroHighlightSub}>Keep your flame burning</Text>
+              </TouchableOpacity>
+
+              {/* Card 2: Next Exam */}
+              <TouchableOpacity
+                style={styles.heroHighlightCard}
+                onPress={() => onNavigateTab('pyq')}
+                activeOpacity={0.85}
+              >
+                <View style={styles.heroCardTop}>
+                  <Text style={styles.heroHighlightTitle}>Next Exam</Text>
+                  <Ionicons name="calendar-outline" size={22} color="#00e5ff" />
+                </View>
+                <Text style={styles.heroHighlightBigVal} numberOfLines={1}>
+                  {dashData.upcomingExams[0]?.name.split(' ')[0] || 'JEE'}
+                </Text>
+                <Text style={styles.heroHighlightSub}>
+                  {dashData.upcomingExams[0]?.daysLeft || 'Target 2026'}
+                </Text>
+              </TouchableOpacity>
+
+              {/* Card 3: Peer Study Rooms */}
+              <TouchableOpacity
+                style={styles.heroHighlightCard}
+                onPress={() => onNavigateTab('rooms')}
+                activeOpacity={0.85}
+              >
+                <View style={styles.heroCardTop}>
+                  <Text style={styles.heroHighlightTitle}>Study Rooms</Text>
+                  <Ionicons name="people-outline" size={22} color="#a855f7" />
+                </View>
+                <Text style={styles.heroHighlightBigVal}>Battle</Text>
+                <Text style={styles.heroHighlightSub}>Study with peers</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* 3. LIVE MONTHLY USAGE & METRIC BADGES (4 Cards matching website) */}
+            <View style={styles.usageRow}>
+              <TouchableOpacity
+                style={styles.usageCard}
+                onPress={() => onNavigateTab('doubts')}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.usageNum}>{dashData.doubtsThisMonth}</Text>
+                <Text style={styles.usageLabel}>Doubts This Month</Text>
+                <Text style={styles.usageSub}>Today: 3 allowed</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.usageCard}
+                onPress={() => onNavigateTab('resume')}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.usageNum}>{dashData.resumesCreated}</Text>
+                <Text style={styles.usageLabel}>Resumes Created</Text>
+                <Text style={styles.usageSub}>Limit: 1</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.usageCard}
+                onPress={() => onNavigateTab('jobs')}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.usageNum}>{dashData.jobsSaved}</Text>
+                <Text style={styles.usageLabel}>Jobs Saved</Text>
+                <Text style={styles.usageSub}>Find Jobs</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.usageCard}
+                onPress={() => onNavigateTab('pyq')}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.usageNum}>{dashData.upcomingExamsCount}</Text>
+                <Text style={styles.usageLabel}>Upcoming Exams</Text>
+                <Text style={styles.usageSub}>View All</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* 4. REAL-TIME LEARNING PERFORMANCE (Real App Data as requested by user) */}
+            <View style={styles.sectionTitleRow}>
+              <Text style={styles.sectionHeader}>Your Learning Performance</Text>
+              <TouchableOpacity onPress={() => onNavigateTab('analytics')}>
+                <Text style={styles.viewAllText}>View Analytics ›</Text>
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => onNavigateTab('analytics')}
+              style={styles.statsRow}
+            >
+              <View style={styles.statBox}>
+                {loading ? (
+                  <ActivityIndicator size="small" color="#00e5ff" />
+                ) : (
+                  <Text style={styles.statVal}>{dashData.doubtsThisMonth > 0 ? dashData.doubtsThisMonth : stats.doubtsSolved}</Text>
+                )}
+                <Text style={styles.statName}>Doubts Solved</Text>
+                <Text style={styles.statDelta}>{dashData.doubtsThisMonth > 0 ? `+${dashData.doubtsThisMonth} today` : stats.doubtsDelta}</Text>
+              </View>
+
+              <View style={styles.statBox}>
+                {loading ? (
+                  <ActivityIndicator size="small" color="#00e5ff" />
+                ) : (
+                  <Text style={styles.statVal}>{stats.studyHours}</Text>
+                )}
+                <Text style={styles.statName}>Study Hours</Text>
+                <Text style={styles.statDelta}>{stats.studyHoursDelta}</Text>
+              </View>
+
+              <View style={styles.statBox}>
+                {loading ? (
+                  <ActivityIndicator size="small" color="#00e5ff" />
+                ) : (
+                  <Text style={styles.statVal}>{stats.quizAccuracy}</Text>
+                )}
+                <Text style={styles.statName}>Quiz Accuracy</Text>
+                <Text style={styles.statDelta}>{stats.quizAccuracyDelta}</Text>
+              </View>
+
+              <View style={styles.statBox}>
+                {loading ? (
+                  <ActivityIndicator size="small" color="#00e5ff" />
+                ) : (
+                  <Text style={styles.statVal}>{stats.nationalRank}</Text>
+                )}
+                <Text style={styles.statName}>Rank</Text>
+                <Text style={styles.statDelta}>{stats.nationalRankDelta}</Text>
+              </View>
+            </TouchableOpacity>
+          </>
+        ) : (
+          /* GUEST PROMO: Shown only when not logged in */
+          <View style={styles.guestCtaCard}>
+            <View style={styles.guestCtaTopRow}>
+              <View style={styles.guestCtaIconBox}>
+                <Ionicons name="trophy-outline" size={24} color="#f59e0b" />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={styles.guestCtaTitle}>Track Streaks & National Rank</Text>
+                <Text style={styles.guestCtaSub}>
+                  Sign in or create a free account to track your daily practice streaks, mock test analytics, and compete on the live national leaderboard.
+                </Text>
               </View>
             </View>
             <TouchableOpacity
-              style={styles.upgradeBtn}
-              onPress={() => onNavigateTab('account')}
-              activeOpacity={0.8}
+              style={styles.guestCtaBtn}
+              onPress={() => (onOpenAuth ? onOpenAuth('login') : onNavigateTab('account'))}
+              activeOpacity={0.85}
             >
-              <Text style={styles.upgradeBtnText}>Upgrade Plan</Text>
+              <LinearGradient
+                colors={['#00e5ff', '#0284c7']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.guestCtaBtnGradient}
+              >
+                <Text style={styles.guestCtaBtnText}>Sign In to Track Performance</Text>
+                <Ionicons name="arrow-forward" size={16} color="#ffffff" style={{ marginLeft: 6 }} />
+              </LinearGradient>
             </TouchableOpacity>
           </View>
-        </LinearGradient>
-
-        {/* 2. THREE HERO HIGHLIGHT CARDS (Streak, Next Exam, Peer Study Rooms) */}
-        <View style={styles.heroCardsRow}>
-          {/* Card 1: My Streak */}
-          <TouchableOpacity
-            style={styles.heroHighlightCard}
-            onPress={() => onNavigateTab('streak')}
-            activeOpacity={0.85}
-          >
-            <View style={styles.heroCardTop}>
-              <Text style={styles.heroHighlightTitle}>My Streak</Text>
-              <MaterialCommunityIcons name="fire" size={24} color="#f59e0b" />
-            </View>
-            <Text style={styles.heroHighlightBigVal}>{stats.currentStreak} Days</Text>
-            <Text style={styles.heroHighlightSub}>Keep your flame burning</Text>
-          </TouchableOpacity>
-
-          {/* Card 2: Next Exam */}
-          <TouchableOpacity
-            style={styles.heroHighlightCard}
-            onPress={() => onNavigateTab('pyq')}
-            activeOpacity={0.85}
-          >
-            <View style={styles.heroCardTop}>
-              <Text style={styles.heroHighlightTitle}>Next Exam</Text>
-              <Ionicons name="calendar-outline" size={22} color="#00e5ff" />
-            </View>
-            <Text style={styles.heroHighlightBigVal} numberOfLines={1}>
-              {dashData.upcomingExams[0]?.name.split(' ')[0] || 'JEE'}
-            </Text>
-            <Text style={styles.heroHighlightSub}>
-              {dashData.upcomingExams[0]?.daysLeft || 'Target 2026'}
-            </Text>
-          </TouchableOpacity>
-
-          {/* Card 3: Peer Study Rooms */}
-          <TouchableOpacity
-            style={styles.heroHighlightCard}
-            onPress={() => onNavigateTab('rooms')}
-            activeOpacity={0.85}
-          >
-            <View style={styles.heroCardTop}>
-              <Text style={styles.heroHighlightTitle}>Study Rooms</Text>
-              <Ionicons name="people-outline" size={22} color="#a855f7" />
-            </View>
-            <Text style={styles.heroHighlightBigVal}>Battle</Text>
-            <Text style={styles.heroHighlightSub}>Study with peers</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* 3. LIVE MONTHLY USAGE & METRIC BADGES (4 Cards matching website) */}
-        <View style={styles.usageRow}>
-          <View style={styles.usageCard}>
-            <Text style={styles.usageNum}>{dashData.doubtsThisMonth}</Text>
-            <Text style={styles.usageLabel}>Doubts This Month</Text>
-            <Text style={styles.usageSub}>Today: 3 allowed</Text>
-          </View>
-
-          <View style={styles.usageCard}>
-            <Text style={styles.usageNum}>{dashData.resumesCreated}</Text>
-            <Text style={styles.usageLabel}>Resumes Created</Text>
-            <Text style={styles.usageSub}>Limit: 1</Text>
-          </View>
-
-          <View style={styles.usageCard}>
-            <Text style={styles.usageNum}>{dashData.jobsSaved}</Text>
-            <Text style={styles.usageLabel}>Jobs Saved</Text>
-            <Text style={styles.usageSub}>Find Jobs</Text>
-          </View>
-
-          <View style={styles.usageCard}>
-            <Text style={styles.usageNum}>{dashData.upcomingExamsCount}</Text>
-            <Text style={styles.usageLabel}>Upcoming Exams</Text>
-            <Text style={styles.usageSub}>View All</Text>
-          </View>
-        </View>
-
-        {/* 4. REAL-TIME LEARNING PERFORMANCE (Real App Data as requested by user) */}
-        <View style={styles.sectionTitleRow}>
-          <Text style={styles.sectionHeader}>Your Learning Performance</Text>
-          <TouchableOpacity onPress={() => onNavigateTab('analytics')}>
-            <Text style={styles.viewAllText}>View Analytics ›</Text>
-          </TouchableOpacity>
-        </View>
-
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => onNavigateTab('analytics')}
-          style={styles.statsRow}
-        >
-          <View style={styles.statBox}>
-            {loading ? (
-              <ActivityIndicator size="small" color="#00e5ff" />
-            ) : (
-              <Text style={styles.statVal}>{stats.doubtsSolved}</Text>
-            )}
-            <Text style={styles.statName}>Doubts Solved</Text>
-            <Text style={styles.statDelta}>{stats.doubtsDelta}</Text>
-          </View>
-
-          <View style={styles.statBox}>
-            {loading ? (
-              <ActivityIndicator size="small" color="#00e5ff" />
-            ) : (
-              <Text style={styles.statVal}>{stats.studyHours}</Text>
-            )}
-            <Text style={styles.statName}>Study Hours</Text>
-            <Text style={styles.statDelta}>{stats.studyHoursDelta}</Text>
-          </View>
-
-          <View style={styles.statBox}>
-            {loading ? (
-              <ActivityIndicator size="small" color="#00e5ff" />
-            ) : (
-              <Text style={styles.statVal}>{stats.quizAccuracy}</Text>
-            )}
-            <Text style={styles.statName}>Quiz Accuracy</Text>
-            <Text style={styles.statDelta}>{stats.quizAccuracyDelta}</Text>
-          </View>
-
-          <View style={styles.statBox}>
-            {loading ? (
-              <ActivityIndicator size="small" color="#00e5ff" />
-            ) : (
-              <Text style={styles.statVal}>{stats.nationalRank}</Text>
-            )}
-            <Text style={styles.statName}>National Rank</Text>
-            <Text style={styles.statDelta}>{stats.nationalRankDelta}</Text>
-          </View>
-        </TouchableOpacity>
+        )}
 
         {/* 5. QUICK ACTIONS GRID (Matches Website Tools) */}
         <View style={styles.sectionTitleRow}>
@@ -348,6 +471,18 @@ export default function HomeScreen({
             <Text style={styles.actionTitle}>My Notes</Text>
             <Text style={styles.actionSubtitle}>Formulas & tips</Text>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.actionCard}
+            activeOpacity={0.8}
+            onPress={() => onNavigateTab('timer')}
+          >
+            <LinearGradient colors={['rgba(239, 68, 68, 0.2)', 'rgba(239, 68, 68, 0.05)']} style={styles.actionIconBox}>
+              <Ionicons name="timer" size={24} color="#ef4444" />
+            </LinearGradient>
+            <Text style={styles.actionTitle}>Focus Timer</Text>
+            <Text style={styles.actionSubtitle}>Pomodoro & streak</Text>
+          </TouchableOpacity>
         </View>
 
         {/* 6. QUIZ UPDATES / READY TO TAKE TEST (From Website Card) */}
@@ -377,89 +512,94 @@ export default function HomeScreen({
           </TouchableOpacity>
         </LinearGradient>
 
-        {/* 7. MY ITEMS & SAVED WORK */}
-        <View style={styles.sectionTitleRow}>
-          <Text style={styles.sectionHeader}>My Items</Text>
-        </View>
-        <View style={styles.myItemsGrid}>
-          <TouchableOpacity
-            style={styles.myItemCard}
-            onPress={() => onNavigateTab('resume')}
-          >
-            <Ionicons name="document-text-outline" size={22} color="#00e5ff" />
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.myItemTitle}>My Resumes</Text>
-              <Text style={styles.myItemSub}>{dashData.resumesCreated} saved (ATS Word)</Text>
+        {/* 7 & 8. MY ITEMS & RECENT ACTIVITY (HIDDEN WHEN LOGGED OUT) */}
+        {!isGuest && (
+          <>
+            {/* 7. MY ITEMS & SAVED WORK */}
+            <View style={styles.sectionTitleRow}>
+              <Text style={styles.sectionHeader}>My Items</Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color="#64748b" />
-          </TouchableOpacity>
+            <View style={styles.myItemsGrid}>
+              <TouchableOpacity
+                style={styles.myItemCard}
+                onPress={() => onNavigateTab('resume')}
+              >
+                <Ionicons name="document-text-outline" size={22} color="#00e5ff" />
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={styles.myItemTitle}>My Resumes</Text>
+                  <Text style={styles.myItemSub}>{dashData.resumesCreated} saved (ATS Word)</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color="#64748b" />
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.myItemCard}
-            onPress={() => onNavigateTab('doubts')}
-          >
-            <Ionicons name="chatbubble-ellipses-outline" size={22} color="#3b82f6" />
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.myItemTitle}>Doubt History</Text>
-              <Text style={styles.myItemSub}>{stats.doubtsSolved} questions solved</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color="#64748b" />
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.myItemCard}
+                onPress={() => onNavigateTab('doubts')}
+              >
+                <Ionicons name="chatbubble-ellipses-outline" size={22} color="#3b82f6" />
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={styles.myItemTitle}>Doubt History</Text>
+                  <Text style={styles.myItemSub}>{stats.doubtsSolved} questions solved</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color="#64748b" />
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.myItemCard}
-            onPress={() => onNavigateTab('quiz')}
-          >
-            <Ionicons name="sparkles-outline" size={22} color="#f59e0b" />
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.myItemTitle}>My Quizzes</Text>
-              <Text style={styles.myItemSub}>1 completed test</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color="#64748b" />
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.myItemCard}
+                onPress={() => onNavigateTab('quiz')}
+              >
+                <Ionicons name="sparkles-outline" size={22} color="#f59e0b" />
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={styles.myItemTitle}>My Quizzes</Text>
+                  <Text style={styles.myItemSub}>1 completed test</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color="#64748b" />
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.myItemCard}
-            onPress={() => onNavigateTab('notes')}
-          >
-            <Ionicons name="bookmark-outline" size={22} color="#a855f7" />
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.myItemTitle}>Saved Notes</Text>
-              <Text style={styles.myItemSub}>Formulas & cheatsheets</Text>
+              <TouchableOpacity
+                style={styles.myItemCard}
+                onPress={() => onNavigateTab('notes')}
+              >
+                <Ionicons name="bookmark-outline" size={22} color="#a855f7" />
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={styles.myItemTitle}>Saved Notes</Text>
+                  <Text style={styles.myItemSub}>Formulas & cheatsheets</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color="#64748b" />
+              </TouchableOpacity>
             </View>
-            <Ionicons name="chevron-forward" size={16} color="#64748b" />
-          </TouchableOpacity>
-        </View>
 
-        {/* 8. RECENT ACTIVITY STREAM (Matches Website Card) */}
-        <View style={styles.sectionTitleRow}>
-          <Text style={styles.sectionHeader}>Recent Activity</Text>
-        </View>
-        <View style={styles.recentActivityBox}>
-          {dashData.recentActivity.map((act) => (
-            <View key={act.id} style={styles.recentActivityItem}>
-              <View style={styles.recentActivityDot}>
-                <Ionicons
-                  name={
-                    act.type === 'resume'
-                      ? 'document-text'
-                      : act.type === 'doubt'
-                      ? 'chatbubble-ellipses'
-                      : 'sparkles'
-                  }
-                  size={14}
-                  color="#00e5ff"
-                />
-              </View>
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={styles.recentActivityTitle} numberOfLines={1}>
-                  {act.title}
-                </Text>
-                <Text style={styles.recentActivityDate}>{act.date}</Text>
-              </View>
+            {/* 8. RECENT ACTIVITY STREAM (Matches Website Card) */}
+            <View style={styles.sectionTitleRow}>
+              <Text style={styles.sectionHeader}>Recent Activity</Text>
             </View>
-          ))}
-        </View>
+            <View style={styles.recentActivityBox}>
+              {dashData.recentActivity.map((act) => (
+                <View key={act.id} style={styles.recentActivityItem}>
+                  <View style={styles.recentActivityDot}>
+                    <Ionicons
+                      name={
+                        act.type === 'resume'
+                          ? 'document-text'
+                          : act.type === 'doubt'
+                          ? 'chatbubble-ellipses'
+                          : 'sparkles'
+                      }
+                      size={14}
+                      color="#00e5ff"
+                    />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={styles.recentActivityTitle} numberOfLines={1}>
+                      {act.title}
+                    </Text>
+                    <Text style={styles.recentActivityDate}>{act.date}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
 
         {/* 9. UPCOMING EXAMS COUNTDOWN (Matches Website Card) */}
         <View style={styles.sectionTitleRow}>
@@ -479,28 +619,32 @@ export default function HomeScreen({
           ))}
         </View>
 
-        {/* 10. YOUR PLAN FEATURES (Matches Website Card) */}
-        <View style={styles.sectionTitleRow}>
-          <Text style={styles.sectionHeader}>Your Plan Features</Text>
-        </View>
-        <View style={styles.planFeaturesCard}>
-          <View style={styles.featureItem}>
-            <Ionicons name="checkmark-circle" size={18} color="#10b981" />
-            <Text style={styles.featureItemText}>3/day Daily Doubts (Free Plan)</Text>
-          </View>
-          <View style={styles.featureItem}>
-            <Ionicons name="checkmark-circle" size={18} color="#10b981" />
-            <Text style={styles.featureItemText}>1 Free ATS Resume Export (.docx)</Text>
-          </View>
-          <View style={styles.featureItem}>
-            <Ionicons name="checkmark-circle" size={18} color="#10b981" />
-            <Text style={styles.featureItemText}>Unlimited AI Quizzes & PYQ Repository</Text>
-          </View>
-          <View style={styles.featureItem}>
-            <Ionicons name="checkmark-circle" size={18} color="#10b981" />
-            <Text style={styles.featureItemText}>All India Leaderboard & Daily Streaks</Text>
-          </View>
-        </View>
+        {/* 10. YOUR PLAN FEATURES (HIDDEN WHEN LOGGED OUT) */}
+        {!isGuest && (
+          <>
+            <View style={styles.sectionTitleRow}>
+              <Text style={styles.sectionHeader}>Your Plan Features</Text>
+            </View>
+            <View style={styles.planFeaturesCard}>
+              <View style={styles.featureItem}>
+                <Ionicons name="checkmark-circle" size={18} color="#10b981" />
+                <Text style={styles.featureItemText}>3/day Daily Doubts (Free Plan)</Text>
+              </View>
+              <View style={styles.featureItem}>
+                <Ionicons name="checkmark-circle" size={18} color="#10b981" />
+                <Text style={styles.featureItemText}>1 Free ATS Resume Export (.docx)</Text>
+              </View>
+              <View style={styles.featureItem}>
+                <Ionicons name="checkmark-circle" size={18} color="#10b981" />
+                <Text style={styles.featureItemText}>Unlimited AI Quizzes & PYQ Repository</Text>
+              </View>
+              <View style={styles.featureItem}>
+                <Ionicons name="checkmark-circle" size={18} color="#10b981" />
+                <Text style={styles.featureItemText}>Leaderboard & Daily Streaks</Text>
+              </View>
+            </View>
+          </>
+        )}
 
         <View style={{ height: 40 }} />
       </ScrollView>
@@ -514,7 +658,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
-    paddingTop: 64, // room for floating menu button
+    paddingTop: 84, // ample room for floating menu button
     paddingBottom: 40,
   },
   welcomeCard: {
@@ -527,6 +671,97 @@ const styles = StyleSheet.create({
   welcomeRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  guestWelcomeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  guestHeroSub: {
+    fontSize: 12,
+    color: '#94a3b8',
+    marginTop: 2,
+  },
+  guestBtnGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  guestLoginBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  guestLoginBtnText: {
+    color: '#ffffff',
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  guestSignupBtn: {
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  guestSignupGradient: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  guestSignupBtnText: {
+    color: '#0f172a',
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  guestCtaCard: {
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    borderRadius: 20,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    marginBottom: 20,
+  },
+  guestCtaTopRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 14,
+  },
+  guestCtaIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestCtaTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#ffffff',
+    marginBottom: 4,
+  },
+  guestCtaSub: {
+    fontSize: 12,
+    color: '#94a3b8',
+    lineHeight: 18,
+  },
+  guestCtaBtn: {
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  guestCtaBtnGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+  },
+  guestCtaBtnText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '700',
   },
   avatarCircle: {
     width: 44,

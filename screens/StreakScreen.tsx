@@ -13,17 +13,20 @@ import { LinearGradient } from 'expo-linear-gradient';
 import ScreenBackground from '../components/ScreenBackground';
 import { engagementService, StreakDashboardData } from '../services/engagementService';
 
+import { apiClient } from '../services/apiClient';
+
 interface StreakScreenProps {
   onNavigateTab?: (tabId: string) => void;
+  userName?: string;
 }
 
-export default function StreakScreen({ onNavigateTab }: StreakScreenProps = {}) {
+export default function StreakScreen({ onNavigateTab, userName }: StreakScreenProps = {}) {
   const [loading, setLoading] = useState(true);
   const [checkingIn, setCheckingIn] = useState(false);
   const [data, setData] = useState<StreakDashboardData>({
-    currentStreak: 1,
-    longestStreak: 1,
-    totalActiveDays: 1,
+    currentStreak: 0,
+    longestStreak: 0,
+    totalActiveDays: 0,
     levelBadge: 'Bronze Aspirant',
     levelColor: '#cd7f32',
     streakSafe: true,
@@ -42,7 +45,9 @@ export default function StreakScreen({ onNavigateTab }: StreakScreenProps = {}) 
   const loadData = async () => {
     try {
       setLoading(true);
-      const dash = await engagementService.fetchStreakDashboard();
+      const curUser = apiClient.getCurrentUser();
+      const target = userName || curUser.name || curUser.email.split('@')[0];
+      const dash = await engagementService.fetchStreakDashboard(target);
       setData(dash);
     } catch (e) {
       console.warn('Failed to load streak dashboard:', e);
@@ -53,7 +58,7 @@ export default function StreakScreen({ onNavigateTab }: StreakScreenProps = {}) 
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [userName]);
 
   const handleDailyCheckIn = async () => {
     try {
@@ -254,7 +259,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
-    paddingTop: 64, // room for floating drawer button
+    paddingTop: 84, // room for floating drawer button
     paddingBottom: 40,
   },
   header: {

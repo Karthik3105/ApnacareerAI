@@ -5,15 +5,12 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  Switch,
   Alert,
-  Modal,
-  TextInput,
-  ActivityIndicator,
   SafeAreaView,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import ScreenBackground from '../components/ScreenBackground';
+import AuthModal from '../components/AuthModal';
 import { apiClient, UserProfile } from '../services/apiClient';
 
 interface ProfileScreenProps {
@@ -22,17 +19,9 @@ interface ProfileScreenProps {
 
 export default function ProfileScreen({ onNavigateTab }: ProfileScreenProps) {
   const [currentUser, setCurrentUser] = useState<UserProfile>(apiClient.getCurrentUser());
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [offlineCacheEnabled, setOfflineCacheEnabled] = useState(true);
 
   // Auth Modal State
   const [authModalVisible, setAuthModalVisible] = useState(false);
-  const [isLoginMode, setIsLoginMode] = useState(true);
-  const [authEmail, setAuthEmail] = useState('');
-  const [authPassword, setAuthPassword] = useState('');
-  const [authName, setAuthName] = useState('');
-  const [examTarget, setExamTarget] = useState('JEE');
-  const [authLoading, setAuthLoading] = useState(false);
 
   useEffect(() => {
     // Subscribe to auth state updates
@@ -43,48 +32,6 @@ export default function ProfileScreen({ onNavigateTab }: ProfileScreenProps) {
     apiClient.checkAuth().then((user) => setCurrentUser(user));
     return unsubscribe;
   }, []);
-
-  const handleAuthSubmit = async () => {
-    if (!authEmail.trim() || !authPassword.trim()) {
-      Alert.alert('Incomplete Form', 'Please provide both email and password.');
-      return;
-    }
-
-    setAuthLoading(true);
-    try {
-      if (isLoginMode) {
-        const res = await apiClient.login(authEmail, authPassword);
-        if (res.success) {
-          setAuthModalVisible(false);
-          setAuthEmail('');
-          setAuthPassword('');
-          Alert.alert('Welcome Back! 🎉', 'Successfully logged into your ApnaCareerAI account.');
-        } else {
-          Alert.alert('Login Failed', res.error || 'Invalid credentials.');
-        }
-      } else {
-        if (!authName.trim()) {
-          Alert.alert('Name Required', 'Please enter your full name to create an account.');
-          setAuthLoading(false);
-          return;
-        }
-        const res = await apiClient.register(authName, authEmail, authPassword, examTarget);
-        if (res.success) {
-          setAuthModalVisible(false);
-          setAuthEmail('');
-          setAuthPassword('');
-          setAuthName('');
-          Alert.alert('Account Created! 🚀', 'Welcome to ApnaCareerAI! Your profile is ready.');
-        } else {
-          Alert.alert('Registration Failed', res.error || 'Could not create account.');
-        }
-      }
-    } catch (e: any) {
-      Alert.alert('Error', e.message || 'Network error.');
-    } finally {
-      setAuthLoading(false);
-    }
-  };
 
   const handleLogout = () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out of ApnaCareerAI?', [
@@ -163,122 +110,14 @@ export default function ProfileScreen({ onNavigateTab }: ProfileScreenProps) {
           </View>
         </View>
 
-        {/* App Settings */}
-        <Text style={styles.sectionTitle}>Preferences</Text>
-        <View style={styles.menuCard}>
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.menuLabel}>Daily Study Reminders</Text>
-              <Text style={styles.menuSublabel}>Notify about streaks and upcoming mocks</Text>
-            </View>
-            <Switch
-              value={notificationsEnabled}
-              onValueChange={setNotificationsEnabled}
-              trackColor={{ false: '#cbd5e1', true: '#93c5fd' }}
-              thumbColor={notificationsEnabled ? '#2563eb' : '#f1f5f9'}
-            />
-          </View>
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.menuLabel}>Offline Mode</Text>
-              <Text style={styles.menuSublabel}>Cache formulas and recent doubts</Text>
-            </View>
-            <Switch
-              value={offlineCacheEnabled}
-              onValueChange={setOfflineCacheEnabled}
-              trackColor={{ false: '#cbd5e1', true: '#93c5fd' }}
-              thumbColor={offlineCacheEnabled ? '#2563eb' : '#f1f5f9'}
-            />
-          </View>
-        </View>
-
         <Text style={styles.versionFooter}>ApnaCareerAI App • Version 1.1.0</Text>
       </ScrollView>
 
       {/* Auth Modal */}
-      <Modal visible={authModalVisible} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{isLoginMode ? 'Login to ApnaCareerAI' : 'Create Account'}</Text>
-              <TouchableOpacity onPress={() => setAuthModalVisible(false)}>
-                <Ionicons name="close" size={22} color="#64748b" />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.authModeToggle}>
-              <TouchableOpacity
-                style={[styles.authToggleBtn, isLoginMode && styles.authToggleBtnActive]}
-                onPress={() => setIsLoginMode(true)}
-              >
-                <Text style={[styles.authToggleBtnText, isLoginMode && styles.authToggleBtnTextActive]}>
-                  Log In
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.authToggleBtn, !isLoginMode && styles.authToggleBtnActive]}
-                onPress={() => setIsLoginMode(false)}
-              >
-                <Text style={[styles.authToggleBtnText, !isLoginMode && styles.authToggleBtnTextActive]}>
-                  Sign Up
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {!isLoginMode && (
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Full Name</Text>
-                <TextInput
-                  style={styles.textInput}
-                  placeholder="Enter your name"
-                  placeholderTextColor="#94a3b8"
-                  value={authName}
-                  onChangeText={setAuthName}
-                />
-              </View>
-            )}
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Email Address</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="name@example.com"
-                placeholderTextColor="#94a3b8"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                value={authEmail}
-                onChangeText={setAuthEmail}
-              />
-            </View>
-
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Password</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="Enter password"
-                placeholderTextColor="#94a3b8"
-                secureTextEntry
-                value={authPassword}
-                onChangeText={setAuthPassword}
-              />
-            </View>
-
-            <TouchableOpacity
-              style={[styles.submitAuthBtn, authLoading && { opacity: 0.7 }]}
-              onPress={handleAuthSubmit}
-              disabled={authLoading}
-            >
-              {authLoading ? (
-                <ActivityIndicator size="small" color="#ffffff" />
-              ) : (
-                <Text style={styles.submitAuthBtnText}>
-                  {isLoginMode ? 'Sign In' : 'Create Account'}
-                </Text>
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      <AuthModal
+        visible={authModalVisible}
+        onClose={() => setAuthModalVisible(false)}
+      />
     </ScreenBackground>
   );
 }
@@ -289,7 +128,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 16,
-    paddingTop: 64, // Leave room for floating drawer button
+    paddingTop: 84, // Leave ample room for floating drawer button
     paddingBottom: 40,
   },
   profileCard: {
@@ -454,85 +293,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748b',
     marginTop: 10,
-  },
-  // Modal
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
-    justifyContent: 'center',
-    padding: 16,
-  },
-  modalCard: {
-    backgroundColor: '#0f172a',
-    borderRadius: 18,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
-  authModeToggle: {
-    flexDirection: 'row',
-    backgroundColor: '#1e293b',
-    borderRadius: 10,
-    padding: 3,
-    marginBottom: 16,
-  },
-  authToggleBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: 8,
-  },
-  authToggleBtnActive: {
-    backgroundColor: '#1d4ed8',
-  },
-  authToggleBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#94a3b8',
-  },
-  authToggleBtnTextActive: {
-    color: '#ffffff',
-  },
-  inputGroup: {
-    marginBottom: 12,
-  },
-  inputLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#cbd5e1',
-    marginBottom: 4,
-  },
-  textInput: {
-    backgroundColor: '#0a0f1d',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#ffffff',
-  },
-  submitAuthBtn: {
-    backgroundColor: '#1d4ed8',
-    paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  submitAuthBtnText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '700',
   },
 });
